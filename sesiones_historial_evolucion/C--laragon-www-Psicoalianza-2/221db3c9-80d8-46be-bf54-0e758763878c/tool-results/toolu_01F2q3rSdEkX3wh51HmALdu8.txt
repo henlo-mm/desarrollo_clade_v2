@@ -1,0 +1,1612 @@
+     1→<?php
+     2→
+     3→namespace App\Http\Services\Reportes;
+     4→
+     5→use Exception;
+     6→use ParseError;
+     7→use Illuminate\Support\Arr;
+     8→use Illuminate\Http\Request;
+     9→use Illuminate\Http\Response;
+    10→use App\Models\Agendas\Agenda;
+    11→use App\Models\Pruebas\Prueba;
+    12→use App\Reportes\ReporteHoreca;
+    13→use App\Models\Reportes\Reporte;
+    14→use App\Reportes\ReporteEthikos;
+    15→use App\Reportes\ReporteVYPTest;
+    16→use App\Http\Services\BaseService;
+    17→use Illuminate\Support\Collection;
+    18→use Illuminate\Support\Facades\DB;
+    19→use App\Reportes\ReporteComparativo;
+    20→use App\Reportes\ReporteIQFactorial;
+    21→use App\Reportes\ReporteTenDiscPlus;
+    22→use Illuminate\Support\Facades\Storage;
+    23→use App\Traits\Pruebas\IQFactorialTrait;
+    24→use App\Traits\Pruebas\TenDiscPlusTrait;
+    25→use App\Reportes\ReportePotencialComercial;
+    26→use App\Http\Services\Procesos\ProcesoService;
+    27→use App\Traits\Pruebas\PotencialComercialTrait;
+    28→use App\Http\Repositories\Agendas\AgendaRepository;
+    29→use App\Http\Repositories\Pruebas\FactorRepository;
+    30→use App\Http\Services\Agendas\AgendaReactivoService;
+    31→use App\Http\Repositories\Procesos\ProcesoRepository;
+    32→use App\Http\Services\Agendas\ResultadoAgendaService;
+    33→use App\Support\Pruebas\CompetenciasPorMejorarSelector;
+    34→use Symfony\Component\HttpFoundation\BinaryFileResponse;
+    35→use App\Http\Repositories\Agendas\AgendaTiempoRepository;
+    36→use App\Traits\{ArchivoTrait, DirectorioTrait, StringTrait};
+    37→use Illuminate\Contracts\Container\BindingResolutionException;
+    38→use App\Http\Repositories\Agendas\AgendaReactivoOpcionRepository;
+    39→use App\Http\Repositories\Agendas\AgendaDemograficaOpcionRepository;
+    40→use App\Http\Repositories\Reportes\{
+    41→    ReporteRepository,
+    42→    ReporteSeccionTextoRepository,
+    43→    SeccionRepository,
+    44→    SeccionTextoRepository,
+    45→    TextoRepository
+    46→};
+    47→
+    48→/**
+    49→ * @property ReporteRepository $repositorio
+    50→ */
+    51→class ReporteService extends BaseService
+    52→{
+    53→    use ArchivoTrait, DirectorioTrait, StringTrait, PotencialComercialTrait, IQFactorialTrait, TenDiscPlusTrait;
+    54→    public const DICCIONARIO = [
+    55→        '='  => '==',
+    56→        '>=' => '>=',
+    57→        '<=' => '<=',
+    58→        '!=' => '!='
+    59→    ];
+    60→    private const FACTOR_CONOCIMIENTOS_TECNICOS_HORECA = 96;
+    61→    private const SECCION_TEXTO_PRUEBA_TECNICA_HORECA  = 70;
+    62→
+    63→    /**
+    64→     * Constructor.
+    65→     *
+    66→     * @param ReporteRepository $repositorio Repositorio de reportes.
+    67→     * @param SeccionRepository $seccion_repositorio Repositorio de secciones.
+    68→     * @param AgendaRepository $agenda_repositorio Repositorio de agendas.
+    69→     * @param FactorRepository $factor_repositorio Repositorio de factores.
+    70→     * @param ResultadoAgendaService $resultado_agenda_servicio Servicio de resultados de agendas.
+    71→     * @param ReporteTenDiscPlus $reporte_ten_disc_plus Servicio de reporte Ten Disc Plus.
+    72→     * @param ReporteEthikos $reporte_ethikos Servicio de reporte Ethikos.
+    73→     * @param ReportePotencialComercial $reporte_potencial_comercial Servicio de reporte Potencial Comercial.
+    74→     * @param ReporteVYPTest $reporte_vyp_test Servicio de reporte VYP Test.
+    75→     * @param ReporteIQFactorial $reporte_estatal Servicio de reporte Estatal.
+    76→     * @param ReporteHoreca $reporte_horeca Servicio de reporte Horeca.
+    77→     * @param SeccionTextoRepository $seccion_texto_repositorio Repositorio de secciones de texto.
+    78→     * @param AgendaReactivoOpcionRepository $agenda_reactivo_opcion_repositorio Repositorio de opciones de reactivos de agendas.
+    79→     * @param TextoRepository $texto_repositorio Repositorio de textos.
+    80→     * @param ReporteSeccionTextoRepository $reporte_seccion_texto_repositorio Repositorio de secciones de texto de reportes.
+    81→     * @param AgendaDemograficaOpcionRepository $agenda_demografica_opcion_repositorio Repositorio de opciones de demográficas de agendas.
+    82→     * @param ReporteComparativo $reporte_comparativo Reporte comparativo.
+    83→     * @param ProcesoService $proceso_servicio Servicio de procesos.
+    84→     * @param ProcesoRepository $proceso_repositorio Repositorio de procesos.
+    85→     * @param AgendaTiempoRepository $agenda_tiempo_repositorio Repositorio de tiempos de agendas.
+    86→     * @param AgendaReactivoService $agenda_reactivo_servicio Servicio de reactivos de agendas.
+    87→     * @param CompetenciasPorMejorarSelector $competencias_por_mejorar_selector Selector de competencias por mejorar.
+    88→     * @return void
+    89→     * @author Daniel Beltrán
+    90→     * @author José Manuel Jimenez
+    91→     * @author Fahibram Cárcamo
+    92→     * @author Andres Morales
+    93→     * @author Jair Carvajal
+    94→     * @author Sergio Vargas
+    95→     */
+    96→    public function __construct(
+    97→        ReporteRepository $repositorio,
+    98→        protected SeccionRepository $seccion_repositorio,
+    99→        protected AgendaRepository $agenda_repositorio,
+   100→        protected FactorRepository $factor_repositorio,
+   101→        protected ResultadoAgendaService $resultado_agenda_servicio,
+   102→        protected ReporteTenDiscPlus $reporte_ten_disc_plus,
+   103→        protected ReporteEthikos $reporte_ethikos,
+   104→        protected ReportePotencialComercial $reporte_potencial_comercial,
+   105→        protected ReporteVYPTest $reporte_vyp_test,
+   106→        protected ReporteIQFactorial $reporte_iq_factorial,
+   107→        protected ReporteHoreca $reporte_horeca,
+   108→        protected SeccionTextoRepository $seccion_texto_repositorio,
+   109→        protected AgendaReactivoOpcionRepository $agenda_reactivo_opcion_repositorio,
+   110→        protected TextoRepository $texto_repositorio,
+   111→        protected ReporteSeccionTextoRepository $reporte_seccion_texto_repositorio,
+   112→        protected AgendaDemograficaOpcionRepository $agenda_demografica_opcion_repositorio,
+   113→        protected ReporteComparativo $reporte_comparativo,
+   114→        protected ProcesoService $proceso_servicio,
+   115→        protected ProcesoRepository $proceso_repositorio,
+   116→        protected AgendaTiempoRepository $agenda_tiempo_repositorio,
+   117→        protected AgendaReactivoService $agenda_reactivo_servicio,
+   118→        protected CompetenciasPorMejorarSelector $competencias_por_mejorar_selector
+   119→    ) {
+   120→        parent::__construct($repositorio);
+   121→    }
+   122→
+   123→    /**
+   124→     * Guardar reporte.
+   125→     *
+   126→     * @param Request $request Contenido de la petición.
+   127→     * @throws Exception Cuando ya existe un reporte con el mismo nombre perteneciente a la misma prueba.
+   128→     * @return Reporte
+   129→     * @author Daniel Beltrán
+   130→     */
+   131→    public function guardar(Request $request): Reporte {
+   132→        $campos_excluidos = ['_token', '_method', 'id', 'secciones', 'secciones_textos'];
+   133→
+   134→        if ($request->filled('campos_excluidos')) {
+   135→            $campos_excluidos = array_unique([...$campos_excluidos, ...$request->campos_excluidos]);
+   136→        }
+   137→
+   138→        // Validar que no exista un reporte con el mismo nombre y prueba
+   139→        if ($request->filled('prueba_id') && $request->filled('nombre')) {
+   140→            $existe_reporte = $this->repositorio->getUnoAvanzado(new Request([
+   141→                'prueba_id' => $request->prueba_id,
+   142→                'nombre'    => trim($request->nombre)
+   143→            ]));
+   144→
+   145→            if (!is_null($existe_reporte)) {
+   146→                throw new Exception('Ya existe un reporte con el mismo nombre para la prueba seleccionada');
+   147→            }
+   148→        }
+   149→
+   150→        if ($request->filled('id')) {
+   151→            $reporte = $this->repositorio->getUno($request->id);
+   152→
+   153→            // Cambiar el nombre de la carpeta, en caso de que se modifique
+   154→            if ($request->filled('nombre') && $reporte->nombre != $request->nombre) {
+   155→                $this->cambiarNombreDirectorio($this->generarRutaCarpeta($reporte->prueba->nombre, $reporte->nombre), $this->formatearNombreClase($request->nombre));
+   156→            }
+   157→
+   158→            // Si el reporte es cambiado de prueba, se elimina la carpeta existente
+   159→            if ($request->filled('prueba_id') && $reporte->prueba_id != $request->prueba_id) {
+   160→                $this->eliminarDirectorio($this->generarRutaCarpeta($reporte->prueba->nombre, $reporte->nombre));
+   161→            }
+   162→
+   163→            $reporte = $this->repositorio->actualizar($request->id, $request->except($campos_excluidos));
+   164→        } else {
+   165→            $reporte = $this->repositorio->crear($request->except($campos_excluidos));
+   166→        }
+   167→
+   168→        $reporte         = $reporte->load('prueba');
+   169→        $carpeta_destino = "Reportes/{$this->formatearNombreClase($reporte->prueba->nombre)}/{$this->formatearNombreClase($reporte->nombre)}";
+   170→        $this->generarDirectorios($carpeta_destino, true);
+   171→        $this->copiarArchivoSeccion('Encabezado', $carpeta_destino);
+   172→        $this->copiarArchivoSeccion('PiePagina', $carpeta_destino);
+   173→
+   174→        // Eliminar los archivos de las secciones que ya no forman parte del reporte (en caso de que se esté actualizando)
+   175→        $reporte              = $reporte->load('secciones');
+   176→        $secciones_existentes = $reporte->secciones->pluck('id')->toArray();
+   177→        $secciones_nuevas     = collect($request->secciones)->pluck('seccion_id')->toArray();
+   178→
+   179→        // De esta manera funciona pero debe existir en BD para que se pueda eliminar
+   180→        foreach ($secciones_existentes as $seccion_existente_id) {
+   181→            if (!in_array($seccion_existente_id, $secciones_nuevas)) {
+   182→                $seccion = $this->seccion_repositorio->getUno($seccion_existente_id);
+   183→                $this->eliminarArchivoDesdeRuta($this->generarRutaCarpeta($reporte->prueba->nombre, $reporte->nombre) . "/{$seccion->archivo}.php", true);
+   184→            }
+   185→        }
+   186→
+   187→        // Crear los archivos correspondientes de cada sección
+   188→        foreach ($request->secciones as $item) {
+   189→            $seccion = $this->seccion_repositorio->getUno($item['seccion_id']);
+   190→            $this->copiarArchivoSeccion($seccion->archivo, $carpeta_destino);
+   191→        }
+   192→
+   193→        $this->repositorio->sincronizarSecciones($reporte, $request->secciones);
+   194→
+   195→        if ($request->filled('secciones_textos')) {
+   196→            $this->repositorio->sincronizarSeccionesTextos($reporte, $request->secciones_textos);
+   197→        }
+   198→
+   199→        return $reporte;
+   200→    }
+   201→
+   202→    /**
+   203→     * Eliminar reporte.
+   204→     *
+   205→     * @param int $id ID del reporte.
+   206→     * @throws Exception Cuando el reporte está activo o es predeterminado.
+   207→     * @return void
+   208→     * @author Daniel Beltrán
+   209→     */
+   210→    public function eliminar(int $id): void {
+   211→        $reporte = $this->repositorio->getUno($id);
+   212→
+   213→        if ($reporte->activo || $reporte->predeterminado) {
+   214→            throw new Exception('No se puede eliminar el reporte porque está activo o es predeterminado.');
+   215→        }
+   216→
+   217→        $this->repositorio->sincronizarSecciones($reporte, []);
+   218→        $this->repositorio->sincronizarSeccionesTextos($reporte, []);
+   219→        $this->repositorio->eliminar($id);
+   220→    }
+   221→
+   222→    /**
+   223→     * Generar la ruta hacia la carpeta del reporte.
+   224→     *
+   225→     * @param string $nombre_prueba Nombre de la prueba.
+   226→     * @param string $nombre_reporte Nombre del reporte.
+   227→     * @return string
+   228→     * @author Daniel Beltrán
+   229→     */
+   230→    public function generarRutaCarpeta(string $nombre_prueba, string $nombre_reporte): string {
+   231→        return app_path("Reportes/{$this->formatearNombreClase($nombre_prueba)}/{$this->formatearNombreClase($nombre_reporte)}");
+   232→    }
+   233→
+   234→    /**
+   235→     * Copiar el archivo de la sección.
+   236→     *
+   237→     * @param string $nombre_archivo Nombre del archivo.
+   238→     * @param string $carpeta_destino Carpeta de destino.
+   239→     * @return void
+   240→     * @author Daniel Beltrán
+   241→     */
+   242→    public function copiarArchivoSeccion(string $nombre_archivo, string $carpeta_destino): void {
+   243→        $ruta_archivo_base    = app_path("Reportes/Base/{$nombre_archivo}.php");
+   244→        $ruta_archivo_destino = app_path("{$carpeta_destino}/{$nombre_archivo}.php");
+   245→
+   246→        // Verificar si el archivo base existe
+   247→        if (file_exists($ruta_archivo_base)) {
+   248→            $this->copiarArchivo($ruta_archivo_base, $ruta_archivo_destino);
+   249→        }
+   250→    }
+   251→
+   252→    /**
+   253→     * Generar el resumen.
+   254→     *
+   255→     * @param int $agenda_id ID de la agenda.
+   256→     * @return array
+   257→     * @author Daniel Beltrán
+   258→     * @author Andres Gonzalez
+   259→     * @author Jair Carvajal
+   260→     * @author Sergio Vargas
+   261→     */
+   262→    public function generarResumen(int $agenda_id): array {
+   263→        $agenda = $this->agenda_repositorio->getUno($agenda_id);
+   264→        $agenda = $agenda->load([
+   265→            'evaluado:id,tipo_documento_id,genero_id,nombres,apellidos,documento,fecha_nacimiento',
+   266→            'evaluado.genero:id,nombre'
+   267→        ]);
+   268→        $agenda->evaluado->nivel_academico = 'No aplica'; // Se deja así de forma temporal hasta que se defina en donde se guardará este dato.
+   269→        $resultados                        = collect($this->resultado_agenda_servicio->gestionarResultados($agenda));
+   270→
+   271→        // Obtener el nivel acádemico
+   272→        $agenda_demografica_opcion = $this->agenda_demografica_opcion_repositorio->getUnoAvanzado(new Request([
+   273→            'agenda_id'                  => $agenda_id,
+   274→            'incluir_demografica_opcion' => true,
+   275→            'contenido_demografica'      => 'Nivel Académico'
+   276→        ]));
+   277→
+   278→        if (!is_null($agenda_demografica_opcion)) {
+   279→            $agenda->evaluado->nivel_academico = $agenda_demografica_opcion->demograficaOpcion->contenido;
+   280→        }
+   281→
+   282→        $respuesta = [
+   283→            'agenda'     => $agenda,
+   284→            'resultados' => $resultados
+   285→        ];
+   286→
+   287→        // Ten Disc Plus
+   288→        if ($agenda->prueba_id === Prueba::TEN_DISC_PLUS_ID) {
+   289→            // Obtener el rasgo de personalidad
+   290→            $respuesta['rasgo_personalidad'] = $this->obtenerRasgoPersonalidadTenDiscPlus($resultados);
+   291→
+   292→            // Obtener las competencias destacadas y por mejorar, además de los riesgos laborales
+   293→            $factor_competencias_especificas   = $resultados->where('nombre', 'Competencias Específicas')->first();
+   294→            $factor_competencias_transversales = $resultados->where('nombre', 'Competencias Transversales')->first();
+   295→            $factor_riesgos_laborales          = $resultados->where('nombre', 'Riesgos Laborales')->first();
+   296→            $factor_nivel_sinceridad           = $resultados->where('nombre', 'Nivel de Sinceridad')->first();
+   297→            $competencias                      = collect(array_merge($factor_competencias_especificas['dimensiones'] ?? [], $factor_competencias_transversales['dimensiones'] ?? []));
+   298→
+   299→            $respuesta['competencias_destacadas'] = $competencias->sortByDesc('puntaje_transformado')->take(2)->values();
+   300→            $rangos_competencias                  = [
+   301→                ['minimo' => 0, 'maximo' => 48],
+   302→                ['minimo' => 49, 'maximo' => 69],
+   303→                ['minimo' => 70, 'maximo' => 89],
+   304→                ['minimo' => 90, 'maximo' => 101],
+   305→            ];
+   306→            $respuesta['competencias_por_mejorar'] = $this->competencias_por_mejorar_selector->seleccionarTenDiscPlus($competencias, 2, $rangos_competencias);
+   307→            $dimensiones_riesgos                   = collect($factor_riesgos_laborales['dimensiones'] ?? []);
+   308→            $riesgos_altos                         = $dimensiones_riesgos->where('puntaje_transformado', '>', 70)->sortByDesc('puntaje_transformado')->take(2)->values();
+   309→            $espacios_restantes                    = 2 - $riesgos_altos->count();
+   310→            $riesgos_medios                        = $espacios_restantes > 0
+   311→                ? $dimensiones_riesgos->where('puntaje_transformado', '>', 40)->where('puntaje_transformado', '<=', 70)->sortByDesc('puntaje_transformado')->take($espacios_restantes)->values()
+   312→                : collect();
+   313→            $respuesta['riesgos_laborales']    = $riesgos_altos->merge($riesgos_medios)->values();
+   314→            $respuesta['preguntas_entrevista'] = $this->obtenerPreguntasEntrevistaTenDiscPlus($agenda);
+   315→
+   316→            // Obtener el nivel de sinceridad y asignarle un texto aleatorio
+   317→            $respuesta['nivel_sinceridad']                         = $factor_nivel_sinceridad['dimensiones'][0] ?? null;
+   318→            $respuesta['nivel_sinceridad']['texto_interpretacion'] = $this->obtenerTextoNivelSinceridadTenDiscPlus($agenda, $respuesta['nivel_sinceridad']['puntaje_transformado']);
+   319→        }
+   320→
+   321→        // Ethikos
+   322→        if ($agenda->prueba_id === Prueba::ETHIKOS_ID) {
+   323→            // Obtener las dimensiones con mayor y menor puntaje, junto con el nivel de sinceridad
+   324→            $dimensiones                          = collect($resultados)->pluck('dimensiones')->flatten(1)->values();
+   325→            $respuesta['valores_mayor_puntaje']   = $dimensiones->sortByDesc('puntaje_transformado')->take(3)->values();
+   326→            $respuesta['valores_menor_puntaje']   = $dimensiones->where('puntaje_transformado', '<=', 70)->sortBy('puntaje_transformado')->take(3)->values();
+   327→            $factor_nivel_sinceridad              = $resultados->where('nombre', 'Sinceridad')->first();
+   328→            $respuesta['nivel_sinceridad']        = $factor_nivel_sinceridad['dimensiones'][0];
+   329→            $respuesta['preguntas_entrevista']    = $this->obtenerPreguntasEntrevista($agenda);
+   330→            $respuesta['resultados_descriptivos'] = $this->obtenerTextosDescriptivosEthikos($agenda);
+   331→
+   332→            // Obtener las estadísticas de las preguntas
+   333→            $respuesta['preguntas'] = $this->obtenerEstadisticasPreguntas($agenda);
+   334→        }
+   335→
+   336→        // Potencial Comercial
+   337→        if ($agenda->prueba_id === Prueba::POTENCIAL_COMERCIAL_ID) {
+   338→            // Obtener la actitud comercial predominante
+   339→            $factor_actitud                    = $resultados->where('nombre', 'Actitud')->first();
+   340→            $actitud_predominante              = collect($factor_actitud['dimensiones'])->sortByDesc('puntaje_transformado')->first();
+   341→            $respuesta['actitud_predominante'] = [
+   342→                'nombre'      => $actitud_predominante['nombre'],
+   343→                'descripcion' => $this->obtenerTextoActitudPredominante($actitud_predominante)
+   344→            ];
+   345→
+   346→            // Obtener las contribuciones del evaluado en el cargo, las oportunidades de mejora y el nivel de sinceridad
+   347→            $factor_caracter                   = $resultados->where('nombre', 'Carácter')->first();
+   348→            $factor_habilidades                = $resultados->where('nombre', 'Habilidades')->first();
+   349→            $competencias                      = collect(array_merge($factor_caracter['dimensiones'], $factor_habilidades['dimensiones']));
+   350→            $respuesta['contribuciones']       = $competencias->sortByDesc('puntaje_transformado')->take(2)->values();
+   351→            $respuesta['oportunidades_mejora'] = $competencias->sortBy('puntaje_transformado')->take(2)->values();
+   352→            $factor_nivel_sinceridad           = $resultados->filter(function ($resultado) {
+   353→                return trim($resultado['nombre']) === 'Sinceridad';
+   354→            })->values();
+   355→            $respuesta['nivel_sinceridad']     = $factor_nivel_sinceridad[0]['dimensiones'][0];
+   356→            $respuesta['preguntas_entrevista'] = $this->obtenerPreguntasEntrevista($agenda);
+   357→            $respuesta['preguntas']            = $this->obtenerEstadisticasPreguntas($agenda);
+   358→        }
+   359→
+   360→        // V&P
+   361→        if ($agenda->prueba_id === Prueba::VYP_ID) {
+   362→            // Obtener el reactivo
+   363→            $agenda_temporal  = clone $agenda;
+   364→            $agenda_temporal  = $agenda_temporal->load('reactivos');
+   365→            $agenda->reactivo = $agenda_temporal->reactivos[0];
+   366→
+   367→            // Obtener las estadísticas
+   368→            $respuesta['estadisticas'] = $this->resultado_agenda_servicio->gestionarResultadosVYP($agenda->id);
+   369→        }
+   370→
+   371→        // IQ Factorial
+   372→        if ($agenda->prueba_id === Prueba::IQ_FACTORIAL_ID) {
+   373→            $dimensiones = collect($resultados)->pluck('dimensiones')->flatten(1)->values();
+   374→            $agenda->iq  = round($this->calcularIQ($dimensiones->toArray(), count($resultados)));
+   375→
+   376→            $respuesta['resultados_descriptivos'] = $this->obtenerTextosDescriptivosIQ($agenda);
+   377→            $respuesta['preguntas']               = $this->obtenerEstadisticasPreguntas($agenda);
+   378→
+   379→            $resultados->map(function (&$resultado) use ($respuesta) {
+   380→                // Agregar el puntaje promedio de dimensiones a cada factor
+   381→                $puntaje_dimensiones                       = collect($resultado['dimensiones'])->sum('puntaje_transformado');
+   382→                $resultado['puntaje_promedio_dimensiones'] = round($puntaje_dimensiones / count($resultado['dimensiones']), 1);
+   383→
+   384→                $resultado['texto_interpretacion'] = 'Sin texto registrado';
+   385→
+   386→                if (!empty($respuesta['resultados_descriptivos']) && isset($respuesta['resultados_descriptivos'][$resultado['nombre']])) {
+   387→                    $textos_posibles = $respuesta['resultados_descriptivos'][$resultado['nombre']];
+   388→
+   389→                    if (!empty($textos_posibles)) {
+   390→                        $texto                             = $textos_posibles[array_rand($textos_posibles, 1)];
+   391→                        $resultado['texto_interpretacion'] = $texto['texto'] ?? '';
+   392→                    }
+   393→                }
+   394→
+   395→                return $resultado;
+   396→            });
+   397→        }
+   398→
+   399→        // Prueba Estatal
+   400→        if ($agenda->prueba_id === Prueba::PRUEBA_ESTATAL_ID) {
+   401→            // Obtener la competencia destacada y por mejorar para las competencias comportamentales comunes
+   402→            $factor_comportamental_comun                  = $resultados->where('nombre', 'Competencias Comportamentales Comunes')->first();
+   403→            $competencia_comportamental_comun_por_mejorar = collect($factor_comportamental_comun['dimensiones'])->sortBy('puntaje_transformado')->first();
+   404→
+   405→            $respuesta['competencias_comportamentales_comunes'] = [
+   406→                'competencia_destacada'   => collect($factor_comportamental_comun['dimensiones'])->sortByDesc('puntaje_transformado')->first(),
+   407→                'competencia_por_mejorar' => $competencia_comportamental_comun_por_mejorar['puntaje_transformado'] <= 70 ? $competencia_comportamental_comun_por_mejorar : []
+   408→            ];
+   409→
+   410→            // Obtener la competencia destacada y por mejorar para las competencias comportamentales por nivel jerárquico
+   411→            $factor_comportamental_por_nivel                  = $resultados->where('nombre', 'Competencias Comportamentales por nivel Jerarquico')->first();
+   412→            $competencia_comportamental_por_nivel_por_mejorar = collect($factor_comportamental_por_nivel['dimensiones'])->sortBy('puntaje_transformado')->first();
+   413→
+   414→            $respuesta['competencias_comportamentales_por_nivel_jerarquico'] = [
+   415→                'competencia_destacada'   => collect($factor_comportamental_por_nivel['dimensiones'])->sortByDesc('puntaje_transformado')->first(),
+   416→                'competencia_por_mejorar' => $competencia_comportamental_por_nivel_por_mejorar['puntaje_transformado'] <= 70 ? $competencia_comportamental_por_nivel_por_mejorar : []
+   417→            ];
+   418→
+   419→            // TODO: En el momento no existe nivel de sinceridad en esta prueba, solo simulación, desde producto van a cambiarlo para que sea nivel de sinceridad, por ese motivo, no se va a retornar esa información hasta que se actualicen esos datos
+   420→            $respuesta['nivel_sinceridad']     = [];
+   421→            $respuesta['preguntas_entrevista'] = $this->obtenerPreguntasEntrevista($agenda);
+   422→            $respuesta['preguntas']            = $this->obtenerEstadisticasPreguntas($agenda);
+   423→        }
+   424→
+   425→        // HORECA
+   426→        if ($agenda->prueba_id === Prueba::HORECA_ID) {
+   427→            // Obtener la actitud predominante
+   428→            $factor_actitud = $resultados->where('nombre', 'Actitud')->first();
+   429→
+   430→            if ($factor_actitud) {
+   431→                $actitud_predominante              = collect($factor_actitud['dimensiones'])->sortByDesc('puntaje_transformado')->first();
+   432→                $respuesta['actitud_predominante'] = [
+   433→                    'nombre'      => $actitud_predominante['nombre'],
+   434→                    'descripcion' => $actitud_predominante['descripcion'] ?? ''
+   435→                ];
+   436→            } else {
+   437→                $respuesta['actitud_predominante'] = [
+   438→                    'nombre'      => 'N/A',
+   439→                    'descripcion' => ''
+   440→                ];
+   441→            }
+   442→
+   443→            // Obtener las contribuciones del evaluado en el cargo y las oportunidades de mejora
+   444→            $factor_caracter    = $resultados->where('nombre', 'Carácter')->first();
+   445→            $factor_habilidades = $resultados->where('nombre', 'Habilidades')->first();
+   446→
+   447→            $competencias = collect([]);
+   448→
+   449→            if ($factor_caracter && isset($factor_caracter['dimensiones'])) {
+   450→                $competencias = $competencias->merge($factor_caracter['dimensiones']);
+   451→            }
+   452→
+   453→            if ($factor_habilidades && isset($factor_habilidades['dimensiones'])) {
+   454→                $competencias = $competencias->merge($factor_habilidades['dimensiones']);
+   455→            }
+   456→
+   457→            $respuesta['contribuciones']       = $competencias->sortByDesc('puntaje_transformado')->take(2)->values();
+   458→            $respuesta['oportunidades_mejora'] = $competencias->sortBy('puntaje_transformado')->take(2)->values();
+   459→
+   460→            // Obtener el nivel de sinceridad
+   461→            $factor_nivel_sinceridad = $resultados->filter(function ($resultado) {
+   462→                return trim($resultado['nombre']) === 'Sinceridad';
+   463→            })->values();
+   464→
+   465→            if ($factor_nivel_sinceridad->isNotEmpty() && isset($factor_nivel_sinceridad[0]['dimensiones'][0])) {
+   466→                $respuesta['nivel_sinceridad'] = $factor_nivel_sinceridad[0]['dimensiones'][0];
+   467→            } else {
+   468→                $respuesta['nivel_sinceridad'] = [
+   469→                    'puntaje_transformado' => 0
+   470→                ];
+   471→            }
+   472→
+   473→            // Obtener reactivos de conocimientos técnicos (factor de prueba técnica)
+   474→            $respuesta['reactivos_conocimientos_tecnicos'] = $this->obtenerReactivosConocimientosTecnicos($agenda);
+   475→            $puntos_prueba_tecnica                         = collect($respuesta['reactivos_conocimientos_tecnicos'])->filter(function ($reactivo) {
+   476→                return $reactivo['dio_punto'];
+   477→            })->count();
+   478→
+   479→            $respuesta['resultado_prueba_tecnica'] = [
+   480→                'puntos_obtenidos'   => $puntos_prueba_tecnica,
+   481→                'total_preguntas'    => count($respuesta['reactivos_conocimientos_tecnicos']),
+   482→                'texto_interpretado' => $this->obtenerTextoPruebaTecnica($agenda, $puntos_prueba_tecnica)
+   483→            ];
+   484→
+   485→            // Obtener preguntas para profundizar en entrevista
+   486→            $respuesta['preguntas_entrevista'] = $this->obtenerPreguntasEntrevista($agenda);
+   487→
+   488→            // Obtener estadísticas de preguntas
+   489→            $estadisticas_preguntas = $this->obtenerEstadisticasPreguntas($agenda);
+   490→            $respuesta['preguntas'] = [
+   491→                'totales'               => $estadisticas_preguntas['totales'],
+   492→                'contestadas'           => $estadisticas_preguntas['contestadas'],
+   493→                'tiempo_empleado'       => $estadisticas_preguntas['tiempo_empleado'] ?? 0,
+   494→                'listado_sin_contestar' => $estadisticas_preguntas['sin_contestar']
+   495→            ];
+   496→        }
+   497→
+   498→        return $respuesta;
+   499→    }
+   500→
+   501→    /**
+   502→     * Obtener las preguntas sugeridas para la entrevista.
+   503→     *
+   504→     * Funciona para Ethikos y Potencial Comercial.
+   505→     *
+   506→     * @param Agenda $agenda Agenda.
+   507→     * @return array
+   508→     * @author Daniel Beltrán
+   509→     */
+   510→    public function obtenerPreguntasEntrevista(Agenda $agenda): array {
+   511→        $preguntas          = [];
+   512→        $preguntas_factores = [];
+   513→
+   514→        $reporte = $this->repositorio->getUnoAvanzado(new Request([
+   515→            'prueba_id'      => $agenda->prueba_id,
+   516→            'predeterminado' => true,
+   517→            'activo'         => true
+   518→        ]));
+   519→
+   520→        // Obtener la sección de texto con sus textos correspondientes
+   521→        $seccion_texto = $this->seccion_texto_repositorio->getUnoAvanzado(new Request([
+   522→            'prueba_id' => $agenda->prueba_id,
+   523→            'nombre'    => 'Preguntas a profundizar'
+   524→        ]));
+   525→
+   526→        // Obtener la sección de texto del reporte
+   527→        $reporte_seccion_texto = $this->reporte_seccion_texto_repositorio->getUnoAvanzado(new Request([
+   528→            'reporte_id'       => $reporte->id,
+   529→            'seccion_texto_id' => $seccion_texto->id
+   530→        ]));
+   531→
+   532→        // Respuestas de la agenda
+   533→        $agendas_reactivos_opciones = $this->agenda_reactivo_opcion_repositorio->getTodo(new Request([
+   534→            'agenda_id'               => $agenda->id,
+   535→            'incluir_agenda_reactivo' => true
+   536→        ]));
+   537→
+   538→        array_push($preguntas, ...$this->asignarTextosReactivos($agenda, $agendas_reactivos_opciones, $seccion_texto->textos));
+   539→
+   540→        // Pre-cargar factores en lote para evitar consultas por cada pregunta
+   541→        $reactivo_ids_entrevista = array_values(array_column($preguntas, 'reactivo_id'));
+   542→        $factores_entrevista     = $this->factor_repositorio
+   543→            ->obtenerFactoresPorReactivosIds($reactivo_ids_entrevista)
+   544→            ->keyBy('reactivo_id');
+   545→
+   546→        // Agrupar preguntas por factores
+   547→        foreach ($preguntas as &$pregunta) {
+   548→            $factor = $factores_entrevista[$pregunta['reactivo_id']] ?? null;
+   549→
+   550→            if (!$factor) {
+   551→                continue;
+   552→            }
+   553→
+   554→            if (!array_key_exists($factor->nombre, $preguntas_factores)) {
+   555→                $preguntas_factores[$factor->nombre] = [];
+   556→            }
+   557→
+   558→            array_push($preguntas_factores[$factor->nombre], $pregunta);
+   559→        }
+   560→
+   561→        unset($preguntas);
+   562→
+   563→        // Recortar la cantidad de preguntas según el porcentaje que se especifique en la sección de texto del reporte
+   564→        foreach ($preguntas_factores as $nombre_factor => $preguntas) {
+   565→            $textos_mostrar = round((count($preguntas) * $reporte_seccion_texto->porcentaje) / 100);
+   566→
+   567→            if (count($preguntas) > $textos_mostrar) {
+   568→                $textos_mostrar = $textos_mostrar < count($preguntas) ? $textos_mostrar : count($preguntas);
+   569→
+   570→                // Previene un error en caso de que $textos_mostrar sea 0
+   571→                if ($textos_mostrar == 0) {
+   572→                    continue;
+   573→                }
+   574→
+   575→                $indices_seleccionados = (array) array_rand($preguntas, $textos_mostrar);
+   576→                $preguntas_finales     = [];
+   577→
+   578→                foreach ($indices_seleccionados as $indice) {
+   579→                    array_push($preguntas_finales, $preguntas[$indice]);
+   580→                }
+   581→
+   582→                $preguntas_factores[$nombre_factor] = $preguntas_finales;
+   583→            }
+   584→        }
+   585→
+   586→        return $preguntas_factores;
+   587→    }
+   588→
+   589→    /**
+   590→     * Obtener las preguntas sugeridas para la entrevista en la prueba Ten Disc+.
+   591→     *
+   592→     * @param Agenda $agenda Agenda.
+   593→     * @return array
+   594→     * @author Daniel Beltrán
+   595→     * @author Sergio Vargas
+   596→     */
+   597→    public function obtenerPreguntasEntrevistaTenDiscPlus(Agenda $agenda): array {
+   598→        $preguntas          = [];
+   599→        $preguntas_factores = [];
+   600→
+   601→        $reporte = $this->repositorio->getUnoAvanzado(new Request([
+   602→            'prueba_id'      => $agenda->prueba_id,
+   603→            'predeterminado' => true,
+   604→            'activo'         => true
+   605→        ]));
+   606→
+   607→        $secciones_textos_ids    = [57, 58, 61];
+   608→        $secciones_por_reactivos = [58, 59, 60, 61]; // ID's de las secciones que se calculan por la opción seleccionada en el reactivo
+   609→
+   610→        // Agregar la sección de texto que corresponda al nivel académico del aplicante
+   611→        if ($this->esEducacionSuperior($agenda->evaluado->nivel_academico ?? null)) {
+   612→            array_push($secciones_textos_ids, 60);
+   613→        } else {
+   614→            // Aplica para niveles académicos como técnico o inferiores
+   615→            array_push($secciones_textos_ids, 59);
+   616→        }
+   617→
+   618→        // Obtener las secciones de texto
+   619→        $secciones_textos = $this->seccion_texto_repositorio->getTodo(new Request([
+   620→            'ids'            => $secciones_textos_ids,
+   621→            'incluir_textos' => true
+   622→        ]));
+   623→
+   624→        // Respuestas de la agenda
+   625→        $agendas_reactivos_opciones = $this->agenda_reactivo_opcion_repositorio->getTodo(new Request([
+   626→            'agenda_id'               => $agenda->id,
+   627→            'incluir_agenda_reactivo' => true
+   628→        ]));
+   629→
+   630→        // Esto es necesario para que no se altere el objeto original por referencia al llamar alguna otra propiedad o hacer alguna acción
+   631→        $agenda_temporal = clone $agenda;
+   632→
+   633→        foreach ($secciones_textos as $seccion_texto) {
+   634→            $reporte_seccion_texto = $this->reporte_seccion_texto_repositorio->getUnoAvanzado(new Request([
+   635→                'reporte_id'       => $reporte->id,
+   636→                'seccion_texto_id' => $seccion_texto->id
+   637→            ]));
+   638→
+   639→            if (in_array($seccion_texto->id, $secciones_por_reactivos)) {
+   640→                array_push($preguntas, ...$this->asignarTextosReactivos($agenda, $agendas_reactivos_opciones, $seccion_texto->textos, $reporte_seccion_texto->porcentaje));
+   641→            } else {
+   642→                array_push($preguntas, ...$this->asignarTextosDimensiones($agenda, $agenda_temporal->resultados, $seccion_texto->textos, $reporte_seccion_texto->porcentaje));
+   643→            }
+   644→        }
+   645→
+   646→        // Pre-cargar factores en lote para evitar consultas por cada elemento
+   647→        $reactivo_ids  = array_values(array_filter(array_column($preguntas, 'reactivo_id')));
+   648→        $dimension_ids = array_values(array_filter(array_column($preguntas, 'dimension_id')));
+   649→
+   650→        $factores_por_reactivo = $this->factor_repositorio->obtenerFactoresPorReactivosIds($reactivo_ids)->keyBy('reactivo_id');
+   651→
+   652→        $factores_por_dimension = $this->factor_repositorio->obtenerFactoresPorDimensionesIds($dimension_ids)->keyBy('dimension_id');
+   653→
+   654→        // Agrupar preguntas por factores
+   655→        foreach ($preguntas as &$pregunta) {
+   656→            if (array_key_exists('reactivo_id', $pregunta)) {
+   657→                $factor = $factores_por_reactivo[$pregunta['reactivo_id']] ?? null;
+   658→            } else {
+   659→                $factor = $factores_por_dimension[$pregunta['dimension_id']] ?? null;
+   660→            }
+   661→
+   662→            if (!$factor) {
+   663→                continue;
+   664→            }
+   665→
+   666→            if (!array_key_exists($factor->nombre, $preguntas_factores)) {
+   667→                $preguntas_factores[$factor->nombre] = [];
+   668→            }
+   669→
+   670→            array_push($preguntas_factores[$factor->nombre], $pregunta);
+   671→        }
+   672→
+   673→        unset($agenda_temporal, $preguntas);
+   674→
+   675→        // Recortar la cantidad de preguntas según el porcentaje que se especifique en la sección de texto del reporte
+   676→        foreach ($preguntas_factores as $nombre_factor => &$preguntas) {
+   677→            $textos_mostrar = count($preguntas) > 0 ? round((count($preguntas) * $preguntas[0]['porcentaje_textos']) / 100) : 1;
+   678→
+   679→            // Obtener las preguntas de dimensiones
+   680→            $preguntas_dimensiones = array_filter($preguntas, function ($item) {
+   681→                return array_key_exists('dimension_id', $item);
+   682→            });
+   683→
+   684→            // Obtener las preguntas de reactivos
+   685→            $preguntas_reactivos = array_filter($preguntas, function ($item) {
+   686→                return array_key_exists('reactivo_id', $item);
+   687→            });
+   688→
+   689→            // Recortar la cantidad de preguntas de reactivos
+   690→            if (count($preguntas_reactivos) > $textos_mostrar) {
+   691→                $textos_mostrar = $textos_mostrar < count($preguntas_reactivos) ? $textos_mostrar : count($preguntas_reactivos);
+   692→
+   693→                // Previene un error en caso de que $textos_mostrar sea 0
+   694→                if ($textos_mostrar == 0) {
+   695→                    continue;
+   696→                }
+   697→
+   698→                $indices_seleccionados = (array) array_rand($preguntas_reactivos, $textos_mostrar);
+   699→                $preguntas_finales     = [];
+   700→
+   701→                foreach ($indices_seleccionados as $indice) {
+   702→                    array_push($preguntas_finales, $preguntas_reactivos[$indice]);
+   703→                }
+   704→
+   705→                $preguntas_factores[$nombre_factor] = $preguntas_finales;
+   706→            }
+   707→
+   708→            // Recortar la cantidad de preguntas de dimensiones
+   709→            if (count($preguntas_dimensiones) > 0) {
+   710→                $textos_mostrar    = $textos_mostrar <= count($preguntas_dimensiones) ? $textos_mostrar : count($preguntas_dimensiones);
+   711→                $preguntas_finales = [];
+   712→
+   713→                // Obtener los ID's de las dimensiones que tienen textos, sin repetir dimensiones (también se ordenan aleatoriamente, para que al iterarlos el orden no sea el mismo siempre)
+   714→                $dimensiones_ids = collect($preguntas_dimensiones)->pluck('dimension_id')->unique()->values()->shuffle();
+   715→
+   716→                foreach ($dimensiones_ids as $dimension_id) {
+   717→                    // Validar si el texto para esa dimensión ya fue agregado
+   718→                    $existe_texto_dimension = array_filter($preguntas_finales, function ($item) use ($dimension_id) {
+   719→                        return $item['dimension_id'] == $dimension_id;
+   720→                    });
+   721→
+   722→                    // Se agrega el texto para la dimensión en caso de que no se haya agregado uno antes
+   723→                    if (count($existe_texto_dimension) === 0) {
+   724→                        $textos_dimension = array_filter($preguntas_dimensiones, function ($item) use ($dimension_id) {
+   725→                            return array_key_exists('dimension_id', $item) && $item['dimension_id'] == $dimension_id;
+   726→                        });
+   727→
+   728→                        if (count($textos_dimension) > 0) {
+   729→                            array_push($preguntas_finales, $textos_dimension[array_rand($textos_dimension)]);
+   730→                        }
+   731→                    }
+   732→
+   733→                    // Si ya se agregó la cantidad de textos que deben mostrarse, entonces se detiene el bucle para no agregar más
+   734→                    if (count($preguntas_finales) === $textos_mostrar) {
+   735→                        break;
+   736→                    }
+   737→                }
+   738→
+   739→                $preguntas_factores[$nombre_factor] = $preguntas_finales;
+   740→            }
+   741→
+   742→            // Este código se utilizaba anteriormente para todas las preguntas en general, ya fuera de reactivos o dimensiones, por ahora no se elimina ya que podría servir más adelante
+   743→            /* if (count($preguntas) > $textos_mostrar) {
+   744→                $textos_mostrar        = $textos_mostrar < count($preguntas) ? $textos_mostrar : count($preguntas); // Previene un error en caso de que $textos_mostrar sea 0
+   745→                $indices_seleccionados = (array) array_rand($preguntas, $textos_mostrar);
+   746→                $preguntas_finales     = [];
+   747→
+   748→                foreach ($indices_seleccionados as $indice) {
+   749→                    array_push($preguntas_finales, $preguntas[$indice]);
+   750→                }
+   751→
+   752→                $preguntas_factores[$nombre_factor] = $preguntas_finales;
+   753→            } */
+   754→
+   755→            // Remover la propiedad 'porcentaje_textos' de cada elemento
+   756→            $preguntas = array_map(function ($item) {
+   757→                if (isset($item['porcentaje_textos'])) {
+   758→                    unset($item['porcentaje_textos']);
+   759→                }
+   760→
+   761→                return $item;
+   762→            }, $preguntas);
+   763→        }
+   764→
+   765→        return $preguntas_factores;
+   766→    }
+   767→
+   768→    /**
+   769→     * Validar si el nivel académico corresponde a educación superior.
+   770→     *
+   771→     * @param ?string $nivel_academico Nivel académico del evaluado.
+   772→     * @return bool
+   773→     * @author Sergio Vargas
+   774→     */
+   775→    private function esEducacionSuperior(?string $nivel_academico): bool {
+   776→        $nivel_normalizado = $this->normalizarNivelAcademico($nivel_academico);
+   777→
+   778→        if ($nivel_normalizado === '') {
+   779→            return false;
+   780→        }
+   781→
+   782→        $educacion_superior = [
+   783→            'tecnologo',
+   784→            'pregrado',
+   785→            'posgrado',
+   786→            'postgrado',
+   787→            'profesional',
+   788→            'especializacion',
+   789→            'maestria',
+   790→            'doctorado',
+   791→            'doctorado postgrado'
+   792→        ];
+   793→
+   794→        return in_array($nivel_normalizado, $educacion_superior, true);
+   795→    }
+   796→
+   797→    /**
+   798→     * Normalizar nivel académico para comparar variantes ortográficas.
+   799→     *
+   800→     * @param ?string $nivel_academico Nivel académico original.
+   801→     * @return string
+   802→     * @author Sergio Vargas
+   803→     */
+   804→    private function normalizarNivelAcademico(?string $nivel_academico): string {
+   805→        if (is_null($nivel_academico)) {
+   806→            return '';
+   807→        }
+   808→
+   809→        $nivel_normalizado = trim($nivel_academico);
+   810→
+   811→        if ($nivel_normalizado === '') {
+   812→            return '';
+   813→        }
+   814→
+   815→        $nivel_normalizado = function_exists('mb_strtolower')
+   816→            ? mb_strtolower($nivel_normalizado, 'UTF-8')
+   817→            : strtolower($nivel_normalizado);
+   818→
+   819→        $nivel_normalizado = strtr($nivel_normalizado, [
+   820→            'á' => 'a', 'à' => 'a', 'ä' => 'a', 'â' => 'a',
+   821→            'é' => 'e', 'è' => 'e', 'ë' => 'e', 'ê' => 'e',
+   822→            'í' => 'i', 'ì' => 'i', 'ï' => 'i', 'î' => 'i',
+   823→            'ó' => 'o', 'ò' => 'o', 'ö' => 'o', 'ô' => 'o',
+   824→            'ú' => 'u', 'ù' => 'u', 'ü' => 'u', 'û' => 'u',
+   825→            'ñ' => 'n'
+   826→        ]);
+   827→
+   828→        $nivel_normalizado = preg_replace('/[^a-z0-9 ]+/', ' ', $nivel_normalizado) ?? $nivel_normalizado;
+   829→        $nivel_normalizado = preg_replace('/\s+/', ' ', $nivel_normalizado) ?? $nivel_normalizado;
+   830→
+   831→        return trim($nivel_normalizado);
+   832→    }
+   833→
+   834→    /**
+   835→     * Obtener un texto aleatorio para el nivel de sinceridad de Ten Disc+.
+   836→     *
+   837→     * @param Agenda $agenda Agenda.
+   838→     * @param float $nivel_sinceridad Puntaje obtenido en el nivel de sinceridad.
+   839→     * @return string
+   840→     * @author Daniel Beltrán
+   841→     */
+   842→    public function obtenerTextoNivelSinceridadTenDiscPlus(Agenda $agenda, float $nivel_sinceridad): string {
+   843→        // Obtener la sección de texto con sus textos correspondientes
+   844→        $seccion_texto = $this->seccion_texto_repositorio->getUnoAvanzado(new Request([
+   845→            'prueba_id' => $agenda->prueba_id,
+   846→            'nombre'    => 'Nivel de Sinceridad'
+   847→        ]));
+   848→
+   849→        $textos = [];
+   850→
+   851→        foreach ($seccion_texto->textos as $texto) {
+   852→            $condicion = preg_replace_callback('/\#\d+\#/', function ($coincidencia) use ($nivel_sinceridad) {
+   853→                return trim($nivel_sinceridad, '#');
+   854→            }, $texto->condicion);
+   855→
+   856→            try {
+   857→                if (eval("return ({$condicion});")) {
+   858→                    array_push($textos, strtr($texto->texto, [
+   859→                        '%NOMBRE%'    => $agenda->evaluado->nombres,
+   860→                        '%APELLIDOS%' => $agenda->evaluado->apellidos
+   861→                    ]));
+   862→                }
+   863→            } catch (ParseError $error) {
+   864→            }
+   865→        }
+   866→
+   867→        return count($textos) > 0 ? $textos[array_rand($textos)] : '';
+   868→    }
+   869→
+   870→    /**
+   871→     * Asignar los textos a cada reactivo.
+   872→     *
+   873→     * @param Agenda $agenda Agenda.
+   874→     * @param Collection $agendas_reactivos_opciones Opciones respondidas en cada reactivo de la agenda.
+   875→     * @param Collection $textos Textos pertenecientes a la sección del reporte.
+   876→     * @param ?int $porcentaje_textos Porcentaje de textos según la sección de texto del reporte.
+   877→     * @return array
+   878→     * @author Daniel Beltrán
+   879→     */
+   880→    public function asignarTextosReactivos(Agenda $agenda, Collection $agendas_reactivos_opciones, Collection $textos, ?int $porcentaje_textos = null): array {
+   881→        $preguntas                        = [];
+   882→        $opciones_seleccionadas_reactivos = [];
+   883→
+   884→        // Asociar los reactivos con la opción que se seleccionó cada uno de ellos
+   885→        foreach ($agendas_reactivos_opciones as $agenda_reactivo_opcion) {
+   886→            $opciones_seleccionadas_reactivos[$agenda_reactivo_opcion->agendaReactivo->reactivo_id] = $agenda_reactivo_opcion->opcion_id;
+   887→        }
+   888→
+   889→        // Asociar los textos a cada reactivo, según sus condiciones
+   890→        foreach ($textos as $texto) {
+   891→            $reactivo_id = null;
+   892→            $condicion   = preg_replace_callback('/\@\d+\@/', function ($coincidencia) use ($opciones_seleccionadas_reactivos, &$reactivo_id) {
+   893→                $reactivo_id         = trim($coincidencia[0], '@');
+   894→                $opcion_seleccionada = -1;
+   895→
+   896→                if (array_key_exists($reactivo_id, $opciones_seleccionadas_reactivos)) {
+   897→                    $opcion_seleccionada = $opciones_seleccionadas_reactivos[$reactivo_id];
+   898→                }
+   899→
+   900→                return $opcion_seleccionada;
+   901→            }, $texto->condicion);
+   902→
+   903→            $condicion = strtr($condicion, self::DICCIONARIO);
+   904→            $condicion = preg_replace('/#[^#]*#/', -1, $condicion);
+   905→
+   906→            try {
+   907→                if (eval("return ({$condicion});")) {
+   908→                    $pregunta = [
+   909→                        'reactivo_id' => (int) $reactivo_id,
+   910→                        'texto'       => strtr($texto->texto, [
+   911→                            '%NOMBRE%'    => $agenda->evaluado->nombres,
+   912→                            '%APELLIDOS%' => $agenda->evaluado->apellidos
+   913→                        ])
+   914→                    ];
+   915→
+   916→                    // Se agrega la propiedad 'porcentaje_textos' para posteriormente porder limitar la cantidad de textos correctamente, solo cuando se recibe el porcentaje
+   917→                    if (!is_null($porcentaje_textos)) {
+   918→                        $pregunta['porcentaje_textos'] = $porcentaje_textos;
+   919→                    }
+   920→
+   921→                    array_push($preguntas, $pregunta);
+   922→                }
+   923→            } catch (ParseError $error) {
+   924→            }
+   925→        }
+   926→
+   927→        return $preguntas;
+   928→    }
+   929→
+   930→    /**
+   931→     * Asignar los textos a cada dimensión.
+   932→     *
+   933→     * @param Agenda $agenda Agenda.
+   934→     * @param Collection $resultados Resultados obtenidos en cada dimensión.
+   935→     * @param Collection $textos Textos pertenecientes a la sección del reporte.
+   936→     * @param int $porcentaje_textos Porcentaje de textos según la sección de texto del reporte.
+   937→     * @return array
+   938→     * @author Daniel Beltrán
+   939→     */
+   940→    public function asignarTextosDimensiones(Agenda $agenda, Collection $resultados, Collection $textos, int $porcentaje_textos): array {
+   941→        $preguntas              = [];
+   942→        $resultados_dimensiones = [];
+   943→
+   944→        // Asociar las dimensiones al puntaje obtenido en cada una de ellas
+   945→        foreach ($resultados as $resultado) {
+   946→            $resultados_dimensiones[$resultado->dimension_id] = $resultado->puntaje_transformado;
+   947→        }
+   948→
+   949→        // Asociar los textos a cada dimensión, según sus condiciones
+   950→        foreach ($textos as $texto) {
+   951→            $dimension_id = null;
+   952→            $condicion    = preg_replace_callback('/\#\d+\#/', function ($coincidencia) use ($resultados_dimensiones, &$dimension_id) {
+   953→                $dimension_id     = trim($coincidencia[0], '#');
+   954→                $puntaje_obtenido = -1;
+   955→
+   956→                if (array_key_exists($dimension_id, $resultados_dimensiones)) {
+   957→                    $puntaje_obtenido = $resultados_dimensiones[$dimension_id];
+   958→                }
+   959→
+   960→                return $puntaje_obtenido;
+   961→            }, $texto->condicion);
+   962→
+   963→            $condicion = strtr($condicion, self::DICCIONARIO);
+   964→
+   965→            try {
+   966→                if (eval("return ({$condicion});")) {
+   967→                    // Se agrega la propiedad 'porcentaje_textos' para posteriormente porder limitar la cantidad de textos correctamente
+   968→                    array_push($preguntas, [
+   969→                        'dimension_id' => (int) $dimension_id,
+   970→                        'texto'        => strtr($texto->texto, [
+   971→                            '%NOMBRE%'    => $agenda->evaluado->nombres,
+   972→                            '%APELLIDOS%' => $agenda->evaluado->apellidos
+   973→                        ]),
+   974→                        'porcentaje_textos' => $porcentaje_textos
+   975→                    ]);
+   976→                }
+   977→            } catch (ParseError $error) {
+   978→            }
+   979→        }
+   980→
+   981→        return $preguntas;
+   982→    }
+   983→
+   984→    /**
+   985→     * Obtener los textos descriptivos para la prueba Ethikos.
+   986→     * Los textos se activan según el puntaje de cada dimensión y se muestra un único texto por dimensión.
+   987→     *
+   988→     * @param Agenda $agenda Agenda.
+   989→     * @return array
+   990→     * @author Daniel Beltrán
+   991→     * @author Sergio Vargas
+   992→     */
+   993→    public function obtenerTextosDescriptivosEthikos(Agenda $agenda): array {
+   994→        $textos_descriptivos = [];
+   995→
+   996→        $reporte = $this->repositorio->getUnoAvanzado(new Request([
+   997→            'prueba_id'      => $agenda->prueba_id,
+   998→            'predeterminado' => true,
+   999→            'activo'         => true
+  1000→        ]));
+  1001→
+  1002→        if (is_null($reporte)) {
+  1003→            return [];
+  1004→        }
+  1005→
+  1006→        // Obtener las secciones de texto
+  1007→        $secciones_textos = $this->seccion_texto_repositorio->getTodo(new Request([
+  1008→            'ids'            => [4],
+  1009→            'incluir_textos' => true
+  1010→        ]));
+  1011→
+  1012→        // Esto es necesario para que no se altere el objeto original por referencia al llamar alguna otra propiedad o hacer alguna acción
+  1013→        $agenda_temporal = clone $agenda;
+  1014→
+  1015→        // Obtener los textos posibles que pueden ser mostrados, evaluando el puntaje de cada dimensión
+  1016→        foreach ($secciones_textos as $seccion_texto) {
+  1017→            $reporte_seccion_texto = $this->reporte_seccion_texto_repositorio->getUnoAvanzado(new Request([
+  1018→                'reporte_id'       => $reporte->id,
+  1019→                'seccion_texto_id' => $seccion_texto->id
+  1020→            ]));
+  1021→
+  1022→            if (is_null($reporte_seccion_texto)) {
+  1023→                continue;
+  1024→            }
+  1025→
+  1026→            array_push($textos_descriptivos, ...$this->asignarTextosDimensiones($agenda, $agenda_temporal->resultados, $seccion_texto->textos, $reporte_seccion_texto->porcentaje));
+  1027→        }
+  1028→
+  1029→        if (empty($textos_descriptivos)) {
+  1030→            return [];
+  1031→        }
+  1032→
+  1033→        // Aplicar regla: máximo un texto por dimensión evaluada
+  1034→        $textos_por_dimension = [];
+  1035→
+  1036→        foreach ($textos_descriptivos as $texto) {
+  1037→            $dim_id = $texto['dimension_id'];
+  1038→
+  1039→            if (!array_key_exists($dim_id, $textos_por_dimension)) {
+  1040→                $textos_por_dimension[$dim_id] = $texto;
+  1041→            }
+  1042→        }
+  1043→
+  1044→        // Remover la propiedad temporal 'porcentaje_textos' de cada elemento
+  1045→        return array_map(function ($item) {
+  1046→            unset($item['porcentaje_textos']);
+  1047→            return $item;
+  1048→        }, array_values($textos_por_dimension));
+  1049→    }
+  1050→
+  1051→    /**
+  1052→     * Obtener los textos descriptivos para IQ Factorial.
+  1053→     *
+  1054→     * @param Agenda $agenda Agenda.
+  1055→     * @return array
+  1056→     * @author Daniel Beltrán
+  1057→     */
+  1058→    public function obtenerTextosDescriptivosIQ(Agenda $agenda): array {
+  1059→        $textos_descriptivos          = [];
+  1060→        $textos_descriptivos_factores = [];
+  1061→
+  1062→        $reporte = $this->repositorio->getUnoAvanzado(new Request([
+  1063→            'prueba_id'      => $agenda->prueba_id,
+  1064→            'predeterminado' => true,
+  1065→            'activo'         => true
+  1066→        ]));
+  1067→
+  1068→        // Obtener las secciones de texto
+  1069→        $secciones_textos = $this->seccion_texto_repositorio->getTodo(new Request([
+  1070→            'ids'            => [9, 10, 11, 12],
+  1071→            'incluir_textos' => true
+  1072→        ]));
+  1073→
+  1074→        // Esto es necesario para que no se altere el objeto original por referencia al llamar alguna otra propiedad o hacer alguna acción
+  1075→        $agenda_temporal = clone $agenda;
+  1076→
+  1077→        foreach ($secciones_textos as $seccion_texto) {
+  1078→            $reporte_seccion_texto = $this->reporte_seccion_texto_repositorio->getUnoAvanzado(new Request([
+  1079→                'reporte_id'       => $reporte->id,
+  1080→                'seccion_texto_id' => $seccion_texto->id
+  1081→            ]));
+  1082→
+  1083→            array_push($textos_descriptivos, ...$this->asignarTextosDimensiones($agenda, $agenda_temporal->resultados, $seccion_texto->textos, $reporte_seccion_texto->porcentaje));
+  1084→        }
+  1085→
+  1086→        // Pre-cargar factores en lote para evitar consultas por cada texto
+  1087→        $dimension_ids_iq = array_values(array_column($textos_descriptivos, 'dimension_id'));
+  1088→        $factores_iq      = $this->factor_repositorio
+  1089→            ->obtenerFactoresPorDimensionesIds($dimension_ids_iq)
+  1090→            ->keyBy('dimension_id');
+  1091→
+  1092→        // Agrupar textos por factores
+  1093→        foreach ($textos_descriptivos as &$texto) {
+  1094→            $factor = $factores_iq[$texto['dimension_id']] ?? null;
+  1095→
+  1096→            if (!$factor) {
+  1097→                continue;
+  1098→            }
+  1099→
+  1100→            if (!array_key_exists($factor->nombre, $textos_descriptivos_factores)) {
+  1101→                $textos_descriptivos_factores[$factor->nombre] = [];
+  1102→            }
+  1103→
+  1104→            array_push($textos_descriptivos_factores[$factor->nombre], $texto);
+  1105→        }
+  1106→
+  1107→        unset($agenda_temporal, $textos_descriptivos);
+  1108→
+  1109→        // Recortar la cantidad de preguntas según el porcentaje que se especifique en la sección de texto del reporte
+  1110→        foreach ($textos_descriptivos_factores as $nombre_factor => &$textos) {
+  1111→            $textos_mostrar = count($textos) > 0 ? round((count($textos) * $textos[0]['porcentaje_textos']) / 100) : 1;
+  1112→
+  1113→            // Antes se realizaba la validación con $textos_mostrar en lugar de 0, se dejó así para evitar duplicidad cuando hay menos textos de los que deben mostrarse
+  1114→            if (count($textos) > 0) {
+  1115→                $textos_mostrar = $textos_mostrar <= count($textos) ? $textos_mostrar : count($textos);
+  1116→                $textos_finales = [];
+  1117→
+  1118→                // Obtener los ID's de las dimensiones que tienen textos, sin repetir dimensiones (también se ordenan aleatoriamente, para que al iterarlos el orden no sea el mismo siempre)
+  1119→                $dimensiones_ids = collect($textos)->pluck('dimension_id')->unique()->values()->shuffle();
+  1120→
+  1121→                foreach ($dimensiones_ids as $dimension_id) {
+  1122→                    // Validar si el texto para esa dimensión ya fue agregado
+  1123→                    $existe_texto_dimension = array_filter($textos_finales, function ($item) use ($dimension_id) {
+  1124→                        return $item['dimension_id'] == $dimension_id;
+  1125→                    });
+  1126→
+  1127→                    // Se agrega el texto para la dimensión en caso de que no se haya agregado uno antes
+  1128→                    if (count($existe_texto_dimension) === 0) {
+  1129→                        $textos_dimension = array_filter($textos, function ($item) use ($dimension_id) {
+  1130→                            return $item['dimension_id'] == $dimension_id;
+  1131→                        });
+  1132→
+  1133→                        array_push($textos_finales, $textos_dimension[array_rand($textos_dimension)]);
+  1134→                    }
+  1135→
+  1136→                    // Si ya se agregó la cantidad de textos que deben mostrarse, entonces se detiene el bucle para no agregar más
+  1137→                    if (count($textos_finales) === $textos_mostrar) {
+  1138→                        break;
+  1139→                    }
+  1140→                }
+  1141→
+  1142→                $textos_descriptivos_factores[$nombre_factor] = $textos_finales;
+  1143→            }
+  1144→
+  1145→            // Remover la propiedad 'porcentaje_textos' de cada elemento
+  1146→            $textos = array_map(function ($item) {
+  1147→                if (isset($item['porcentaje_textos'])) {
+  1148→                    unset($item['porcentaje_textos']);
+  1149→                }
+  1150→
+  1151→                return $item;
+  1152→            }, $textos);
+  1153→        }
+  1154→
+  1155→        return $textos_descriptivos_factores;
+  1156→    }
+  1157→
+  1158→    /**
+  1159→     * Obtener las estadísticas de las preguntas de una agenda.
+  1160→     *
+  1161→     * @param Agenda $agenda Agenda.
+  1162→     * @return array
+  1163→     * @author Daniel Beltrán
+  1164→     * @author Fahibram Cárcamo
+  1165→     */
+  1166→    public function obtenerEstadisticasPreguntas(Agenda $agenda): array {
+  1167→        // Obtener los reactivos de la agenda
+  1168→        $reactivos_agenda  = $this->agenda_reactivo_servicio->obtenerReactivosDeAgenda($agenda->id);
+  1169→        $reactivos_modulos = []; // Contendrá los reactivos extraídos desde sus módulos
+  1170→        $reactivos         = collect(); // Contendrá los reactivos con su contenido
+  1171→
+  1172→        // Extraer los reactivos de los módulos y páginas
+  1173→        foreach ($reactivos_agenda as $reactivo_agenda) {
+  1174→            $reactivos_extraidos = collect($reactivo_agenda)->pluck('reactivos')->flatten(2)->toArray();
+  1175→            array_push($reactivos_modulos, $reactivos_extraidos);
+  1176→        }
+  1177→
+  1178→        $reactivos_modulos = collect($reactivos_modulos)->flatten(1)->toArray();
+  1179→
+  1180→        // Construir un objeto con los datos de reactivos que se necesitan
+  1181→        foreach ($reactivos_modulos as $item) {
+  1182→            // Agregar solo los reactivos y excluir los tiempos por página
+  1183→            if (gettype($item) === 'array') {
+  1184→                $reactivos->push([
+  1185→                    'id' => $item['reactivo_id'],
+  1186→                    ...Arr::only($item, ['agenda_reactivo_id', 'contenido', 'tiempo_respuesta', 'imagen', 'audio'])
+  1187→                ]);
+  1188→            }
+  1189→        }
+  1190→
+  1191→        $reactivos_contestados     = $this->agenda_reactivo_opcion_repositorio->obtenerRespuestas($agenda->id);
+  1192→        $reactivos_contestados_ids = collect($reactivos_contestados)->pluck('agenda_reactivo_id')->toArray();
+  1193→        $preguntas_totales         = count($reactivos);
+  1194→
+  1195→        // Evitar el problema en el cálculo cuando hay más preguntas en $rectivos que en la tabla agendas_reactivos (ya que no pueden haber más preguntas de las que están asignadas a la agenda)
+  1196→        $agenda_temporal      = clone $agenda;
+  1197→        $reactivos_asignables = $agenda_temporal->reactivos->count();
+  1198→        $preguntas_totales    = $preguntas_totales > $reactivos_asignables ? $reactivos_asignables : $preguntas_totales;
+  1199→        unset($agenda_temporal);
+  1200→
+  1201→        $preguntas_contestadas   = count($reactivos_contestados);
+  1202→        $preguntas_sin_contestar = $preguntas_totales - $preguntas_contestadas;
+  1203→
+  1204→        // Obtener las preguntas pendientes por contestar y agruparlas por factor
+  1205→        $preguntas_pendientes_factores = [];
+  1206→
+  1207→        if ($preguntas_sin_contestar > 0) {
+  1208→            $preguntas_pendientes = $reactivos->filter(function ($reactivo) use ($reactivos_contestados_ids) {
+  1209→                return !in_array($reactivo['agenda_reactivo_id'], $reactivos_contestados_ids);
+  1210→            });
+  1211→
+  1212→            $reactivo_ids_pendientes = array_values($preguntas_pendientes->pluck('id')->all());
+  1213→
+  1214→            $factores_por_reactivo_pendiente = $this->factor_repositorio->obtenerFactoresPorReactivosIds($reactivo_ids_pendientes)->keyBy('reactivo_id');
+  1215→
+  1216→            foreach ($preguntas_pendientes as $pregunta) {
+  1217→                $factor = $factores_por_reactivo_pendiente[$pregunta['id']] ?? null;
+  1218→
+  1219→                if (!$factor) {
+  1220→                    continue;
+  1221→                }
+  1222→
+  1223→                if (!array_key_exists($factor->nombre, $preguntas_pendientes_factores)) {
+  1224→                    $preguntas_pendientes_factores[$factor->nombre] = [];
+  1225→                }
+  1226→
+  1227→                array_push($preguntas_pendientes_factores[$factor->nombre], Arr::only($pregunta, ['id', 'contenido', 'tiempo_respuesta', 'imagen', 'audio']));
+  1228→            }
+  1229→        }
+  1230→
+  1231→        // Obtener el tiempo invertido en la realización de la prueba
+  1232→        $tiempo_restante  = $this->agenda_tiempo_repositorio->obtenerTiempoRestanteAgenda($agenda->id);
+  1233→        $tiempo_consumido = $reactivos->sum('tiempo_respuesta') - $tiempo_restante;
+  1234→
+  1235→        return [
+  1236→            'tiempo_empleado'       => $tiempo_consumido > 0 ? gmdate('H:i:s', $tiempo_consumido) : '00:00:00',
+  1237→            'totales'               => $preguntas_totales,
+  1238→            'contestadas'           => $preguntas_contestadas,
+  1239→            'sin_contestar'         => $preguntas_sin_contestar,
+  1240→            'listado_sin_contestar' => $preguntas_pendientes_factores
+  1241→        ];
+  1242→    }
+  1243→
+  1244→    /**
+  1245→     * Obtener los reactivos de conocimientos técnicos para HORECA.
+  1246→     *
+  1247→     * Obtiene los reactivos de la dimensión 311 (Prueba de Conocimiento) del factor 96
+  1248→     * (Conocimientos Técnicos) con sus respuestas y si dieron punto o no.
+  1249→     *
+  1250→     * @param Agenda $agenda Agenda.
+  1251→     * @return array
+  1252→     * @author Sergio Vargas
+  1253→     */
+  1254→    private function obtenerReactivosConocimientosTecnicos(Agenda $agenda): array {
+  1255→        $factor_conocimientos_id   = self::FACTOR_CONOCIMIENTOS_TECNICOS_HORECA; // Factor "Prueba técnica"
+  1256→        $dimensiones_conocimientos = [311, 312, 313, 314]; // Dimensiones posibles
+  1257→
+  1258→        // Consulta optimizada para obtener reactivos con calificaciones
+  1259→        $query = "
+  1260→            SELECT
+  1261→                ar.reactivo_id,
+  1262→                r.contenido AS reactivo_contenido,
+  1263→                o.contenido AS opcion_seleccionada,
+  1264→                aro.opcion_id,
+  1265→                dr.dimension_id,
+  1266→                COALESCE(c.puntaje, 0) AS puntaje
+  1267→            FROM agendas_reactivos ar
+  1268→            INNER JOIN reactivos r ON ar.reactivo_id = r.id
+  1269→            LEFT JOIN agendas_reactivos_opciones aro ON aro.agenda_reactivo_id = ar.id
+  1270→            LEFT JOIN opciones o ON o.id = aro.opcion_id
+  1271→            INNER JOIN dimensiones_reactivos dr ON dr.reactivo_id = r.id
+  1272→            INNER JOIN dimensiones_factores df ON df.dimension_id = dr.dimension_id
+  1273→            LEFT JOIN calificaciones c ON c.reactivo_id = r.id
+  1274→                AND c.opcion_id = aro.opcion_id
+  1275→                AND c.dimension_id = dr.dimension_id
+  1276→            WHERE ar.agenda_id = ?
+  1277→                AND df.factor_id = ?
+  1278→                AND r.deleted_at IS NULL
+  1279→            ORDER BY r.orden
+  1280→        ";
+  1281→
+  1282→        $resultados = DB::select($query, [$agenda->id, $factor_conocimientos_id]);
+  1283→
+  1284→        if (empty($resultados)) {
+  1285→            $query_dimension = "
+  1286→                SELECT
+  1287→                    ar.reactivo_id,
+  1288→                    r.contenido AS reactivo_contenido,
+  1289→                    o.contenido AS opcion_seleccionada,
+  1290→                    aro.opcion_id,
+  1291→                    dr.dimension_id,
+  1292→                    COALESCE(c.puntaje, 0) AS puntaje
+  1293→                FROM agendas_reactivos ar
+  1294→                INNER JOIN reactivos r ON ar.reactivo_id = r.id
+  1295→                LEFT JOIN agendas_reactivos_opciones aro ON aro.agenda_reactivo_id = ar.id
+  1296→                LEFT JOIN opciones o ON o.id = aro.opcion_id
+  1297→                LEFT JOIN calificaciones c ON c.reactivo_id = r.id
+  1298→                    AND c.opcion_id = aro.opcion_id
+  1299→                    AND c.dimension_id = dr.dimension_id
+  1300→                INNER JOIN dimensiones_reactivos dr ON dr.reactivo_id = r.id
+  1301→                WHERE ar.agenda_id = ?
+  1302→                    AND dr.dimension_id IN (" . implode(',', array_fill(0, count($dimensiones_conocimientos), '?')) . ")
+  1303→                    AND r.deleted_at IS NULL
+  1304→                ORDER BY r.orden
+  1305→            ";
+  1306→
+  1307→            $resultados = DB::select($query_dimension, [$agenda->id, ...$dimensiones_conocimientos]);
+  1308→        }
+  1309→
+  1310→        $reactivos_conocimientos = [];
+  1311→
+  1312→        foreach ($resultados as $resultado) {
+  1313→            $reactivos_conocimientos[] = [
+  1314→                'reactivo_id'         => $resultado->reactivo_id,
+  1315→                'contenido'           => $resultado->reactivo_contenido,
+  1316→                'opcion_seleccionada' => $resultado->opcion_seleccionada,
+  1317→                'dimension_id'        => $resultado->dimension_id ?? null,
+  1318→                'dio_punto'           => $resultado->puntaje > 0
+  1319→            ];
+  1320→        }
+  1321→
+  1322→        return $reactivos_conocimientos;
+  1323→    }
+  1324→
+  1325→    /**
+  1326→     * Obtener el texto interpretativo de la prueba técnica para Horeca.
+  1327→     *
+  1328→     * @param Agenda $agenda Agenda.
+  1329→     * @param int $puntos_obtenidos Puntaje obtenido (reactivos correctos).
+  1330→     * @return string
+  1331→     * @author Sergio Vargas
+  1332→     */
+  1333→    private function obtenerTextoPruebaTecnica(Agenda $agenda, int $puntos_obtenidos): string {
+  1334→        $textos_coincidentes = [];
+  1335→
+  1336→        $seccion_texto = $this->seccion_texto_repositorio->getUnoAvanzado(new Request([
+  1337→            'id' => self::SECCION_TEXTO_PRUEBA_TECNICA_HORECA
+  1338→        ]));
+  1339→
+  1340→        if (!is_null($seccion_texto)) {
+  1341→            foreach ($seccion_texto->textos as $texto) {
+  1342→                $condicion = preg_replace('/[#\\$]\\d+[#\\$]/', $puntos_obtenidos, $texto->condicion);
+  1343→                $condicion = strtr($condicion, self::DICCIONARIO);
+  1344→
+  1345→                try {
+  1346→                    if (eval("return ({$condicion});")) {
+  1347→                        $texto_final = strtr($texto->texto, [
+  1348→                            '%NOMBRE%'    => $agenda->evaluado->nombres,
+  1349→                            '%APELLIDOS%' => $agenda->evaluado->apellidos
+  1350→                        ]);
+  1351→                        array_push($textos_coincidentes, $texto_final);
+  1352→                    }
+  1353→                } catch (ParseError $error) {
+  1354→                }
+  1355→            }
+  1356→        }
+  1357→
+  1358→        if (count($textos_coincidentes) > 0) {
+  1359→            return $textos_coincidentes[array_rand($textos_coincidentes)];
+  1360→        }
+  1361→
+  1362→        return match (true) {
+  1363→            $puntos_obtenidos >= 10 => 'Demuestra un dominio técnico sobresaliente para el cargo, aplicando procedimientos con precisión, criterio profesional y alta consistencia.',
+  1364→            $puntos_obtenidos >= 6  => 'Muestra un dominio adecuado de los aspectos técnicos del rol, aunque aún puede mejorar precisión, agilidad y consistencia operativa.',
+  1365→            default                 => 'El nivel demostrado no cumple los requerimientos mínimos del rol. Necesita mayor dominio técnico y comprensión de los procesos del área.',
+  1366→        };
+  1367→    }
+  1368→
+  1369→    /**
+  1370→     * Función para generar reporte de una agenda.
+  1371→     *
+  1372→     * @param int $agenda_id ID de la agenda.
+  1373→     * @return void
+  1374→     * @author José Manuel Jiménez
+  1375→     * @author Sergio Vargas
+  1376→     */
+  1377→    public function generarReporteAgenda(int $agenda_id) {
+  1378→        $datos_reporte = $this->generarResumen($agenda_id);
+  1379→
+  1380→        if ($datos_reporte['agenda']->prueba_id === Prueba::TEN_DISC_PLUS_ID) {
+  1381→            $reporte = $this->reporte_ten_disc_plus->agregarDatosReporte($datos_reporte)->generar();
+  1382→        } elseif ($datos_reporte['agenda']->prueba_id === Prueba::ETHIKOS_ID) {
+  1383→            $reporte = $this->reporte_ethikos->agregarDatosReporte($datos_reporte)->generar();
+  1384→        } elseif ($datos_reporte['agenda']->prueba_id === Prueba::POTENCIAL_COMERCIAL_ID) {
+  1385→            $reporte = $this->reporte_potencial_comercial->agregarDatosReporte($datos_reporte)->generar();
+  1386→        } elseif ($datos_reporte['agenda']->prueba_id === Prueba::VYP_ID) {
+  1387→            $reporte = $this->reporte_vyp_test->agregarDatosReporte($datos_reporte)->generar();
+  1388→        } elseif ($datos_reporte['agenda']->prueba_id === Prueba::IQ_FACTORIAL_ID) {
+  1389→            $reporte = $this->reporte_iq_factorial->agregarDatosReporte($datos_reporte)->generar();
+  1390→        } elseif ($datos_reporte['agenda']->prueba_id === Prueba::HORECA_ID) {
+  1391→            $reporte = $this->reporte_horeca->agregarDatosReporte($datos_reporte)->generar();
+  1392→        } else {
+  1393→            throw new Exception('Prueba no soportada para generar reporte.');
+  1394→        }
+  1395→
+  1396→        $nombre_archivo = $this->generarNombreArchivoReporteAgenda($datos_reporte['agenda']);
+  1397→
+  1398→        return response()->make($reporte, 200, [
+  1399→            'Content-Type'        => 'application/pdf',
+  1400→            'Content-Disposition' => 'inline; filename="' . $nombre_archivo . '"'
+  1401→        ]);
+  1402→    }
+  1403→
+  1404→    /**
+  1405→     * Generar reporte comparativo.
+  1406→     *
+  1407→     * @param Request $request Contenido de la petición HTTP entrante.
+  1408→     * @throws BindingResolutionException Cuando ocurre un error debido a la librería Mpdf
+  1409→     * @return Response
+  1410→     * @author Fahibram Cárcamo
+  1411→     * @author Andres Morales
+  1412→     * @author Sergio Vargas
+  1413→     */
+  1414→    public function generarReporteComparativo(Request $request): Response {
+  1415→        $datos_reporte['proceso']                        = $this->proceso_repositorio->getUno($request->proceso_id);
+  1416→        $datos_reporte['proceso']['cantidad_comparados'] = count($request->evaluados_ids);
+  1417→
+  1418→        // Obtener la imagen de la empresa
+  1419→        $empresa_id   = $datos_reporte['proceso']['empresa_id'];
+  1420→        $logo_empresa = null;
+  1421→
+  1422→        $archivo_repositorio = app('App\Http\Repositories\Configuraciones\ArchivoRepository');
+  1423→        $logo                = $archivo_repositorio->obtenerPorModelo('App\Models\Empresas\Empresa', $empresa_id, 'logo');
+  1424→
+  1425→        if (!is_null($logo)) {
+  1426→            if (Storage::exists($logo->ruta)) {
+  1427→                $contenido    = Storage::get($logo->ruta);
+  1428→                $logo_empresa = 'data:image/' . pathinfo($logo->ruta, PATHINFO_EXTENSION) . ';base64,' . base64_encode($contenido);
+  1429→            }
+  1430→        }
+  1431→
+  1432→        $datos_reporte['logo_empresa'] = $logo_empresa;
+  1433→
+  1434→        $participantes = $this->proceso_servicio->generarResumenParticipantes($request->proceso_id, $request->evaluados_ids);
+  1435→
+  1436→        $resultados_pruebas = $this->proceso_servicio->resultadosProcesoAgendas($request->proceso_id, $request->evaluados_ids, true);
+  1437→
+  1438→        foreach ($participantes as &$participante) {
+  1439→            foreach ($resultados_pruebas as $prueba_data) {
+  1440→                $nombre_slug = $prueba_data['nombre_prueba_slug'];
+  1441→
+  1442→                foreach ($prueba_data['resultados'] as $resultado) {
+  1443→                    if ($resultado['documento'] === $participante['documento']) {
+  1444→                        $participante[$nombre_slug] = $resultado;
+  1445→                        break;
+  1446→                    }
+  1447→                }
+  1448→            }
+  1449→        }
+  1450→
+  1451→        $participantes                = $this->ordenarParticipantesPorIndiceTalentoDesc($participantes);
+  1452→        $datos_reporte['informacion'] = $participantes;
+  1453→        $reporte                      = $this->reporte_comparativo->agregarDatosReporte($datos_reporte)->generar();
+  1454→        return response()->make($reporte, 200, [
+  1455→            'Content-Type'        => 'application/pdf',
+  1456→            'Content-Disposition' => 'inline; filename="reporte_comparativo.pdf"'
+  1457→        ]);
+  1458→    }
+  1459→
+  1460→    /**
+  1461→     * Ordenar participantes por porcentaje de ajuste al perfil en orden descendente.
+  1462→     *
+  1463→     * Los participantes con indice no numérico se ubican al final del comparativo.
+  1464→     *
+  1465→     * @param array $participantes Participantes del reporte comparativo.
+  1466→     * @return array
+  1467→     * @author Sergio Vargas
+  1468→     */
+  1469→    private function ordenarParticipantesPorIndiceTalentoDesc(array $participantes): array {
+  1470→        usort($participantes, function (array $participanteA, array $participanteB) {
+  1471→            $indiceA = is_numeric($participanteA['indice_talento'] ?? null) ? (float) $participanteA['indice_talento'] : -INF;
+  1472→            $indiceB = is_numeric($participanteB['indice_talento'] ?? null) ? (float) $participanteB['indice_talento'] : -INF;
+  1473→
+  1474→            return $indiceB <=> $indiceA;
+  1475→        });
+  1476→
+  1477→        return $participantes;
+  1478→    }
+  1479→
+  1480→    /**
+  1481→     * Generar archivo ZIP con múltiples reportes de agendas.
+  1482→     *
+  1483→     * @param array $agendas_ids Array de IDs de agendas.
+  1484→     * @throws Exception Cuando ocurre un error al generar los reportes o crear el ZIP.
+  1485→     * @return BinaryFileResponse
+  1486→     * @author Sergio Vargas
+  1487→     */
+  1488→    public function generarReportesZip(array $agendas_ids): BinaryFileResponse {
+  1489→        $zip         = new \ZipArchive();
+  1490→        $zipFileName = 'Reportes_Proceso_' . date('Y-m-d_H-i-s') . '.zip';
+  1491→        $zipPath     = storage_path('app/temp/' . $zipFileName);
+  1492→
+  1493→        if (!file_exists(dirname($zipPath))) {
+  1494→            mkdir(dirname($zipPath), 0755, true);
+  1495→        }
+  1496→
+  1497→        if ($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+  1498→            throw new Exception('No se pudo crear el archivo ZIP');
+  1499→        }
+  1500→
+  1501→        $reportesGenerados = 0;
+  1502→        $errores           = [];
+  1503→
+  1504→        foreach ($agendas_ids as $agenda_id) {
+  1505→            try {
+  1506→                $agenda = $this->agenda_repositorio->getUno($agenda_id);
+  1507→                $agenda = $agenda->load([
+  1508→                    'evaluado:id,nombres,apellidos',
+  1509→                    'prueba:id,nombre'
+  1510→                ]);
+  1511→
+  1512→                $datos_reporte = $this->generarResumen($agenda_id);
+  1513→                $reporte_pdf   = null;
+  1514→
+  1515→                if ($datos_reporte['agenda']->prueba_id === Prueba::TEN_DISC_PLUS_ID) {
+  1516→                    $reporte_pdf = $this->reporte_ten_disc_plus->agregarDatosReporte($datos_reporte)->generar();
+  1517→                } elseif ($datos_reporte['agenda']->prueba_id === Prueba::ETHIKOS_ID) {
+  1518→                    $reporte_pdf = $this->reporte_ethikos->agregarDatosReporte($datos_reporte)->generar();
+  1519→                } elseif ($datos_reporte['agenda']->prueba_id === Prueba::POTENCIAL_COMERCIAL_ID) {
+  1520→                    $reporte_pdf = $this->reporte_potencial_comercial->agregarDatosReporte($datos_reporte)->generar();
+  1521→                } elseif ($datos_reporte['agenda']->prueba_id === Prueba::VYP_ID) {
+  1522→                    $reporte_pdf = $this->reporte_vyp_test->agregarDatosReporte($datos_reporte)->generar();
+  1523→                } elseif ($datos_reporte['agenda']->prueba_id === Prueba::IQ_FACTORIAL_ID) {
+  1524→                    $reporte_pdf = $this->reporte_iq_factorial->agregarDatosReporte($datos_reporte)->generar();
+  1525→                } elseif ($datos_reporte['agenda']->prueba_id === Prueba::HORECA_ID) {
+  1526→                    $reporte_pdf = $this->reporte_horeca->agregarDatosReporte($datos_reporte)->generar();
+  1527→                } else {
+  1528→                    $errores[] = "Agenda ID {$agenda_id}: Prueba no soportada para generar reporte";
+  1529→                    continue;
+  1530→                }
+  1531→
+  1532→                if ($reporte_pdf) {
+  1533→                    $nombreArchivo = $this->generarNombreArchivoReporte($agenda);
+  1534→                    $zip->addFromString($nombreArchivo, $reporte_pdf);
+  1535→                    $reportesGenerados++;
+  1536→                }
+  1537→            } catch (Exception $e) {
+  1538→                $errores[] = "Agenda ID {$agenda_id}: {$e->getMessage()}";
+  1539→                continue;
+  1540→            }
+  1541→        }
+  1542→
+  1543→        $zip->close();
+  1544→
+  1545→        if ($reportesGenerados === 0) {
+  1546→            if (file_exists($zipPath)) {
+  1547→                unlink($zipPath);
+  1548→            }
+  1549→            $mensaje = 'No se pudieron generar reportes';
+  1550→
+  1551→            if (!empty($errores)) {
+  1552→                $mensaje .= '. Errores: ' . implode('; ', $errores);
+  1553→            }
+  1554→            throw new Exception($mensaje);
+  1555→        }
+  1556→
+  1557→        return response()->download($zipPath, $zipFileName, [
+  1558→            'Content-Type' => 'application/zip',
+  1559→        ])->deleteFileAfterSend(true);
+  1560→    }
+  1561→
+  1562→    /**
+  1563→     * Generar nombre de archivo para el reporte.
+  1564→     *
+  1565→     * @param object $agenda Objeto agenda con evaluado y prueba cargados.
+  1566→     * @return string
+  1567→     * @author Sergio Vargas
+  1568→     */
+  1569→    private function generarNombreArchivoReporte(object $agenda): string {
+  1570→        $nombreEvaluado = $this->limpiarNombreArchivo($agenda->evaluado->nombres . ' ' . $agenda->evaluado->apellidos);
+  1571→        $nombrePrueba   = $this->limpiarNombreArchivo($agenda->prueba->nombre);
+  1572→
+  1573→        return "Reporte_{$nombreEvaluado}_{$nombrePrueba}.pdf";
+  1574→    }
+  1575→
+  1576→    /**
+  1577→     * Generar nombre de archivo para un reporte individual de agenda.
+  1578→     *
+  1579→     * Formato: NombrePrueba_nombrePersona_idAgenda_fecha_hora.pdf
+  1580→     *
+  1581→     * @param object $agenda Objeto agenda con evaluado y prueba cargados.
+  1582→     * @return string
+  1583→     * @author Sergio Vargas
+  1584→     */
+  1585→    private function generarNombreArchivoReporteAgenda(object $agenda): string {
+  1586→        $nombrePrueba  = $this->limpiarNombreArchivo($agenda->prueba->nombre ?? 'Prueba');
+  1587→        $nombrePersona = $this->limpiarNombreArchivo(($agenda->evaluado->nombres ?? '') . ' ' . ($agenda->evaluado->apellidos ?? ''));
+  1588→        $fecha         = now()->format('Ymd');
+  1589→        $hora          = now()->format('His');
+  1590→
+  1591→        return "{$nombrePrueba}_{$nombrePersona}_{$agenda->id}_{$fecha}_{$hora}.pdf";
+  1592→    }
+  1593→
+  1594→    /**
+  1595→     * Limpiar nombre de archivo removiendo caracteres especiales.
+  1596→     *
+  1597→     * @param string $nombre Nombre a limpiar.
+  1598→     * @return string
+  1599→     * @author Sergio Vargas
+  1600→     */
+  1601→    private function limpiarNombreArchivo(string $nombre): string {
+  1602→        $nombre = trim($nombre);
+  1603→        $nombre = preg_replace('/[^a-zA-Z0-9\s\-_áéíóúÁÉÍÓÚñÑ]/', '', $nombre);
+  1604→        $nombre = preg_replace('/\s+/', '_', $nombre);
+  1605→        return substr($nombre, 0, 50);
+  1606→    }
+  1607→}
+  1608→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

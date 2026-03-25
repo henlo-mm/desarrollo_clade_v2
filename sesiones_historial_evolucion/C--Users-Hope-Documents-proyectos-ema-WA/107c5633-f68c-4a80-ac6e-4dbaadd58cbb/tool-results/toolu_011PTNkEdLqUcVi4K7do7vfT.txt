@@ -1,0 +1,296 @@
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-30-    if (decoded.role === 'agent') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-31-      includeOptions.push({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-32-        model: WhatsAppLine,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js:33:        as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-34-        attributes: ['id'],
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-35-        where: { is_active: true },
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-36-        through: { attributes: [] },
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-64-      email: user.email,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-65-      role: user.role?.role_name || 'agent',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-66-      roleId: user.role_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js:67:      assignedLines:  user.assignedLines?.map(line => line.id) || []
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-68-    };
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-69-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\authenticateJWT.js-70-    next();
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-50-                
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-51-                {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-52-                  model: WhatsAppLine,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js:53:                  as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-54-                  attributes: ['id'],
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-55-                  through: { attributes: [] },
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-56-                  required: false
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-74-      name: user.name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-75-      roleId: user.role_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-76-      role: user.role.role_name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js:77:      assignedLines: user.assignedLines || []
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-78-    };
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-79-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-80-    // Continue to next middleware
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-110-  if (socket.user.role === 'admin') return true;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-111-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-112-  // Check if line is in user's assigned lines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js:113:  return socket.user.assignedLines.includes(lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-114-};
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-115-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\middleware\socketAuth.js-116-/**
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-150-  }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-151-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-152-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js:153:  const { id, role, assignedLines } = socket.user;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-154-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-155-  // Join user-specific room
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-156-  joinUserRoom(socket, id);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-159-  joinRoleRoom(socket, role);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-160-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-161-  // Join line rooms for agents
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js:162:  if (role === 'agent' && assignedLines && assignedLines.length > 0) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js:163:    const lineIds = assignedLines.map(line => line.id);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-164-    joinLineRooms(socket, lineIds);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-165-  }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\utils\socketRooms.js-166-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-240-  through: LineUserAssignment,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-241-  foreignKey: 'user_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-242-  otherKey: 'line_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js:243:  as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-244-  onDelete: 'CASCADE', // Delete assignments when user is deleted
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-245-  onUpdate: 'CASCADE',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js-246-});
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-54-        throw new Error('User account is inactive or has been deleted');
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-55-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-56-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js:57:      const assignedLines = user.lineAssignments?.map(la => la.line_id) || [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-58-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-59-      const token = generateAccessToken({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-60-        userId: user.id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-61-        companyId: user.company_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-62-        role: user.role.role_name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-63-        email: user.email,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js:64:        assignedLines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-65-      });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-66-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-67-      const refreshToken = generateRefreshToken({
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-82-          companyId: user.company_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-83-          phoneNumber: user.phone_number,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-84-          isActive: user.is_active,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js:85:          assignedLines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-86-        },
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-87-        token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-88-        refreshToken
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-193-        throw new Error('User not found');
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-194-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-195-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js:196:      const assignedLines = user.lineAssignments?.map(la => la.line_id) || [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-197-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-198-      return {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-199-        id: user.id,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-204-        companyId: user.company_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-205-        phoneNumber: user.phone_number,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-206-        isActive: user.is_active,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js:207:        assignedLines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-208-      };
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-209-    } catch (error) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AuthService.js-210-      console.error('Get me error:', error);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-49-  through: LineUserAssignment,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-50-  foreignKey: 'user_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-51-  otherKey: 'line_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup:52:  as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-53-  onDelete: 'CASCADE', // Delete assignments when user is deleted
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-54-  onUpdate: 'CASCADE',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\models\sequelize\associations.js.backup-55-});
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-154-        include: [
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-155-          {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-156-            model: WhatsAppLine,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js:157:            as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-158-            attributes: ['id', 'company_name', 'phone_number', 'is_active'],
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-159-            through: {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-160-              attributes: ['assigned_at']
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-167-        throw new AppError('User not found', 404);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-168-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-169-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js:170:      return user.assignedLines.map(line => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-171-        id: line.id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-172-        company_name: line.company_name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\LineAssignmentService.js-173-        phone_number: line.phone_number,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-83-    let conversationAssignmentId = null;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-84-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-85-    if (user.role === 'agent') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js:86:      if (!user.assignedLines || !user.assignedLines.includes(lineId)) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-87-        return res.status(403).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-88-          error: 'Access denied',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\getById.js-89-          message: 'You do not have access to this line'
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-88-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-89-      // Check if user has access to this line (admin or agent with line access)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-90-      if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js:91:        const hasAccess = req.user.assignedLines?.some(line => line.id === lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-92-        if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-93-          return res.status(403).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\assign.js-94-            success: false,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-52-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-53-    // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-54-    if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js:55:      const hasAccess = req.user.assignedLines?.includes(lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-56-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-57-      if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\send.js-58-        throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-49-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-50-      // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-51-      if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js:52:        const hasAccess = req.user.assignedLines?.includes(parseInt(lineId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-53-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-54-        if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\templates\uploadMedia.js-55-          throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-51-    } else {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-52-      // Agent: get only assigned phone lines from their company
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-53-      filters.companyId = user.companyId;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js:54:      const assignedLineIds = user.assignedLines || [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-55-      result = await PhoneLineService.getAllPhoneLines(filters, pagination);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-56-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\phone-lines\index.js-57-      // Filter to only assigned lines
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-40-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-41-    // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-42-    if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js:43:      const hasAccess = req.user.assignedLines?.includes(parseInt(lineId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-44-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-45-      if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadDocument.js-46-        throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-40-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-41-    // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-42-    if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js:43:      const hasAccess = req.user.assignedLines?.includes(parseInt(lineId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-44-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-45-      if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\upload.js-46-        throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-54-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-55-    // Agents get only their assigned phone lines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-56-    if (user.role === 'agent' || user.role === 'manager') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js:57:      const assignedLines = await PhoneLineAssignmentService.getUserAssignedPhoneLines(user.id);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-58-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-59-      res.status(200).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-60-        success: true,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-61-        data: {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js:62:          assigned_lines: assignedLines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-63-        }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-64-      });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\me\lines.js-65-      return;
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-40-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-41-    }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-42-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js:43:    const assignedLines = await LineAssignmentService.getUserAssignedLines(parseInt(userId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-44-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-45-    res.status(200).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-46-      success: true,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js:47:      data: assignedLines
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-48-    });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-49-  } catch (error) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\users\getAssignedLines.js-50-    next(error);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-44-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-45-    // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-46-    if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js:47:      const hasAccess = req.user.assignedLines?.includes(parseInt(lineId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-48-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-49-      if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMedia.js-50-        throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-38-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-39-    // Check if agent has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-40-    if (req.user.role === 'agent') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js:41:      const hasAccess = req.user.assignedLines && req.user.assignedLines.includes(lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-42-      if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-43-        return res.status(403).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\sendTemplate.js-44-          success: false,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-49-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-50-      // Check if user has access to this line
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-51-      if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js:52:        const hasAccess = req.user.assignedLines?.includes(parseInt(lineId));
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-53-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-54-        if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\messages\uploadMessageMedia.js-55-          throw new AppError('You do not have access to this WhatsApp line', 403);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-71-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-72-      // Check if user has access to this line (admin or agent with line access)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-73-      if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js:74:        const hasAccess = req.user.assignedLines?.some(line => line.id === lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-75-        if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-76-          return res.status(403).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\update.js-77-            success: false,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-60-    let allowedLineIds = [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-61-    if (user.role === 'agent') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-62-      // Get assigned lines from user
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js:63:      if (!user.assignedLines || user.assignedLines.length === 0) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-64-        return res.json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-65-          conversations: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-66-          total: 0,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-69-          message: 'No lines assigned to this agent'
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-70-        });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-71-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js:72:      allowedLineIds = user.assignedLines;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-73-    }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-74-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\index.js-75-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-66-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-67-      // Check if user has access to this line (admin or agent with line access)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-68-      if (req.user.role !== 'admin') {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js:69:        const hasAccess = req.user.assignedLines?.some(line => line.id === lineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-70-        if (!hasAccess) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-71-          return res.status(403).json({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\api\v1\conversations\unassign.js-72-            success: false,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-59-      const usersWithLines = users.map((user) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-60-        const userJson = user.toJSON();
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-61-        userJson.role = user.role.role_name;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js:62:        userJson.assignedLines = user.assignedPhoneLines?.map(line => line.id) || [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-63-        return userJson;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-64-      });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-65-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-99-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-100-      const userJson = user.toJSON();
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-101-      userJson.role = user.role.role_name;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js:102:      userJson.assignedLines = user.assignedPhoneLines?.map(line => line.id) || [];
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-103-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-104-      return userJson;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-105-    } catch (error) {
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-203-        include: [
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-204-          {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-205-            model: WhatsAppLine,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js:206:            as: 'assignedLines',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-207-            attributes: ['id', 'company_name', 'phone_number', 'is_active'],
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-208-            through: {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-209-              attributes: ['assigned_at']
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-214-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-215-      if (!user) throw new Error('User not found');
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-216-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js:217:      return user.assignedLines.map(line => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-218-        id: line.id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-219-        company_name: line.company_name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\UserService.js-220-        phone_number: line.phone_number,

@@ -1,0 +1,916 @@
+     1→<?php
+     2→
+     3→namespace App\Reportes;
+     4→
+     5→use App\Http\Repositories\Configuraciones\ArchivoRepository;
+     6→
+     7→class ReporteTenDiscPlus extends BaseReportes
+     8→{
+     9→    public function __construct(ArchivoRepository $archivo_repositorio) {
+    10→        $this->colores_reporte = ['#21B0EB', '#035171'];
+    11→        parent::__construct($archivo_repositorio, []);
+    12→    }
+    13→
+    14→    /**
+    15→     * Función para generar reporte.
+    16→     *
+    17→     * @return void
+    18→     * @author José Manuel Jiménez
+    19→     * @author Fahibram Cárcamo
+    20→     * @author Andres Gonzalez
+    21→     * @author Sergio Vargas
+    22→     */
+    23→    public function generar() {
+    24→        $this->agregarHoja();
+    25→        $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 54, 'titulo' => 'RESUMEN', 'color' => $this->colores_reporte[0]]);
+    26→        $this->subtituloTriangulo((object) ['x' => 10, 'y' => 50, 'width' => 6, 'height' => 12, 'color' => $this->colores_reporte[0], 'titulo' => 'Perfil evaluado']);
+    27→        $this->tituloDetalleReporte((object) ['x' => 28, 'y' => 56, 'width' => 160, 'height' => 8, 'titulo' => $this->agenda->perfil->nombre, 'color' => $this->colores_reporte[0]]);
+    28→
+    29→        // Marca de agua
+    30→        $this->mpdf->SetWatermarkImage(public_path('imagenes/reportes/marcas-de-agua/ten_DISC_plus.png'), 1, 'P', [0, 145]);
+    31→        $this->mpdf->showWatermarkImage = true;
+    32→
+    33→        // HOJA RESUMEN
+    34→        // Concepto global
+    35→        $this->crearRectanguloGrisSeccion((object) ['x' => 5, 'y' => 75, 'width' => 115, 'height' => 63, 'color' => $this->colores_reporte[0]]);
+    36→        $this->subtituloTriangulo((object) ['x' => 10, 'y' => 80, 'width' => 6, 'height' => 12, 'color' => $this->colores_reporte[0], 'titulo' => 'Concepto global']);
+    37→        $this->mostrarImagen((object) [
+    38→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/rangos-concepto-global.png"), 'x' => 10, 'y' => 126, 'width' => 107
+    39→        ]);
+    40→        $this->mostrarResultadoConceptoGlobal(round($this->agenda->ajuste));
+    41→
+    42→        // Rasgo de personalidad predominante
+    43→        $this->crearRectanguloGrisSeccion((object) ['x' => 125, 'y' => 75, 'width' => 80, 'height' => 63, 'color' => $this->colores_reporte[0]]);
+    44→        $this->subtituloTriangulo((object) ['x' => 130, 'y' => 80, 'width' => 6, 'height' => 12, 'color' => $this->colores_reporte[0], 'titulo' => 'Rasgo de personalidad predominante']);
+    45→        $this->mostrarImagen((object) [
+    46→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/" . $this->rasgo_personalidad['nombre'] . "_" . $this->agenda->evaluado->genero_id . ".png"), 'x' => 128, 'y' => 90, 'width' => 74
+    47→        ]);
+    48→
+    49→        // Competencias
+    50→        $this->mostrarImagen((object) [
+    51→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/detalle-competencias.png"), 'x' => 5, 'y' => 150, 'width' => 199
+    52→        ]);
+    53→        $competencias_destacadas  = $this->normalizarCompetenciasDestacadasResumen($this->competencias_destacadas ?? []);
+    54→        $competencias_por_mejorar = $this->normalizarCompetenciasPorMejorarResumen($this->competencias_por_mejorar ?? []);
+    55→        $this->escribirHTML('
+    56→            <div style="position: absolute; left: 8mm; top: 191mm; font-size: 12px; color: #000; width: 50mm; text-align: center;">
+    57→                ' . $competencias_destacadas[0]['nombre'] . '
+    58→            </div>
+    59→            <div style="position: absolute; left: 58mm; top: 191mm; font-size: 14px; color: #000; width: 11mm; text-align: center; color: white; font-weight: bold;">
+    60→                ' . $this->formatearPuntajeCompetenciaResumen($competencias_destacadas[0]['puntaje_transformado']) . '
+    61→            </div>
+    62→        ');
+    63→        $this->escribirHTML('
+    64→            <div style="position: absolute; left: 8mm; top: 204.5mm; font-size: 12px; color: #000; width: 50mm; text-align: center;">
+    65→                ' . $competencias_destacadas[1]['nombre'] . '
+    66→            </div>
+    67→            <div style="position: absolute; left: 58mm; top: 204.5mm; font-size: 14px; color: #000; width: 11mm; text-align: center; color: white; font-weight: bold;">
+    68→                ' . $this->formatearPuntajeCompetenciaResumen($competencias_destacadas[1]['puntaje_transformado']) . '
+    69→            </div>
+    70→        ');
+    71→        $this->escribirHTML('
+    72→            <div style="position: absolute; left: 74mm; top: 191mm; font-size: 12px; color: #000; width: 50mm; text-align: center;">
+    73→                ' . $competencias_por_mejorar[0]['nombre'] . '
+    74→            </div>
+    75→            <div style="position: absolute; left: 124mm; top: 191mm; font-size: 14px; color: #000; width: 11mm; text-align: center; font-weight: bold;">
+    76→                ' . $this->formatearPuntajeCompetenciaResumen($competencias_por_mejorar[0]['puntaje_transformado']) . '
+    77→            </div>
+    78→        ');
+    79→        $this->escribirHTML('
+    80→            <div style="position: absolute; left: 74mm; top: 204.5mm; font-size: 12px; color: #000; width: 50mm; text-align: center;">
+    81→                ' . $competencias_por_mejorar[1]['nombre'] . '
+    82→            </div>
+    83→            <div style="position: absolute; left: 124mm; top: 204.5mm; font-size: 14px; color: #000; width: 11mm; text-align: center; font-weight: bold;">
+    84→                ' . $this->formatearPuntajeCompetenciaResumen($competencias_por_mejorar[1]['puntaje_transformado']) . '
+    85→            </div>
+    86→        ');
+    87→
+    88→        if (count($this->riesgos_laborales) == 0) {
+    89→            $this->mostrarResultadoCirculos((object) [
+    90→                'x' => 141, 'y' => 189, 'width' => 60
+    91→            ], [
+    92→                'texto'  => 'Ninguno',
+    93→                'color1' => 'rgba(21, 21, 21, 0.15)',
+    94→                'color2' => 'rgba(21, 21, 21, 1)',
+    95→            ], '-');
+    96→            $this->escribirHTML('
+    97→                <div style="position: absolute; left: 143mm; top: 204mm; font-size: 8px; width: 54mm;">
+    98→                    El candidato no presenta un riesgo considerable. Sin embargo, te sugerimos revisar la sección de <b>Riesgos Laborales.</b>
+    99→                </div>
+   100→            ');
+   101→        } else {
+   102→            $rangos_ajuste = [
+   103→                ['minimo' => 0, 'maximo' => 40, 'color' => '#FFEAEB'],
+   104→                ['minimo' => 40, 'maximo' => 70, 'color' => '#F89699'],
+   105→                ['minimo' => 70, 'maximo' => 101, 'color' => '#ED1C24'],
+   106→            ];
+   107→            $resultado = null;
+   108→
+   109→            foreach ($rangos_ajuste as $rango) {
+   110→                if (round($this->riesgos_laborales[0]['puntaje_transformado']) >= $rango['minimo'] && round($this->riesgos_laborales[0]['puntaje_transformado']) <= $rango['maximo']) {
+   111→                    $resultado = $rango;
+   112→                    break;
+   113→                }
+   114→            }
+   115→            $this->mostrarResultadoCirculos((object) [
+   116→                'x' => 141, 'y' => 189, 'width' => 60
+   117→            ], [
+   118→                'texto'  => $this->riesgos_laborales[0]['nombre'],
+   119→                'color1' => 'rgba(237, 28, 36, 0.15)',
+   120→                'color2' => $resultado['color'],
+   121→            ], round($this->riesgos_laborales[0]['puntaje_transformado']));
+   122→            $this->escribirHTML('
+   123→                <div style="position: absolute; left: 143mm; top: 204mm; font-size: 8px; width: 54mm;">
+   124→                    El candidato presenta un riesgo considerable. Sin embargo, te sugerimos revisar la sección de <b>Riesgos Laborales.</b>
+   125→                </div>
+   126→            ');
+   127→        }
+   128→
+   129→        $this->crearRectanguloBlancoBordeGris((object) ['x' => 5, 'y' => 230, 'width' => 200, 'height' => 30]);
+   130→        $puntaje_nivel_sinceridad = $this->nivel_sinceridad['puntaje_transformado'] ?? 0;
+   131→        $this->escribirHTML('
+   132→            <div style="position: absolute; left: 10mm; top: 234mm; font-size: 16px; font-weight: bold;">
+   133→                Nivel de sinceridad de las respuestas
+   134→            </div>
+   135→            <div style="position: absolute; left: 10mm; top: 243mm; font-size: 12px; width: 124mm;">
+   136→                ' . $this->obtenerTextoNivelSinceridad($puntaje_nivel_sinceridad, $this->agenda->prueba_id, $this->agenda->evaluado->nombres) . '
+   137→            </div>
+   138→        ');
+   139→        $this->obtenerNivelSinceridad((object) [
+   140→            'x' => 140, 'y' => 240, 'width' => 60
+   141→        ]);
+   142→
+   143→        // HOJA RASGOS DE PERSONALIDAD
+   144→        $this->agregarHoja();
+   145→        $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 90, 'titulo' => 'RASGOS DE PERSONALIDAD', 'color' => '#136C92', 'icono' => 'icono-personalidad.png', 'x_icono' => 78, 'prueba_id' => $this->agenda->prueba_id]);
+   146→
+   147→        $this->mostrarPorcentajesPersonalidad((object) [
+   148→            'x' => 14, 'y' => 40, 'width' => 46, 'porcentaje' => round($this->resultados[0]['dimensiones'][0]['puntaje_transformado']), 'rasgo' => 'Dominancia', 'color1' => '#9258CC', 'color2' => '#EBE2F4'
+   149→        ]);
+   150→        $this->mostrarPorcentajesPersonalidad((object) [
+   151→            'x' => 60, 'y' => 40, 'width' => 46, 'porcentaje' => round($this->resultados[0]['dimensiones'][1]['puntaje_transformado']), 'rasgo' => 'Influencia', 'color1' => '#EF7E3E', 'color2' => '#F9E8DE'
+   152→        ]);
+   153→        $this->mostrarPorcentajesPersonalidad((object) [
+   154→            'x' => 106, 'y' => 40, 'width' => 46, 'porcentaje' => round($this->resultados[0]['dimensiones'][2]['puntaje_transformado']), 'rasgo' => 'Serenidad', 'color1' => '#7DC1E5', 'color2' => '#E8F2F7'
+   155→        ]);
+   156→        $this->mostrarPorcentajesPersonalidad((object) [
+   157→            'x' => 152, 'y' => 40, 'width' => 46, 'porcentaje' => round($this->resultados[0]['dimensiones'][3]['puntaje_transformado']), 'rasgo' => 'Cumplimiento', 'color1' => '#68D493', 'color2' => '#E5F5EB'
+   158→        ]);
+   159→        $this->escribirHTML('
+   160→            <div style="position: absolute; left: 36mm; top: 100mm; font-size: 13px;">10 - 40 | Puntaje bajo</div>
+   161→            <div style="position: absolute; left: 90mm; top: 100mm; font-size: 13px;">41 - 70 | Puntaje medio</div>
+   162→            <div style="position: absolute; left: 140mm; top: 100mm; font-size: 13px;">71 - 100 | Puntaje alto</div>
+   163→        ');
+   164→
+   165→        $colores_dimensiones = [
+   166→            ['#9258CC', '#EBE2F4'], // Dominancia
+   167→            ['#EF7E3E', '#F9E8DE'], // Influencia
+   168→            ['#7DC1E5', '#E8F2F7'], // Serenidad
+   169→            ['#68D493', '#E5F5EB']  // Cumplimiento
+   170→        ];
+   171→        $y = 110;
+   172→
+   173→        foreach ($this->resultados[0]['dimensiones'] as $i => $dimension) {
+   174→            $nivel_esperado = $this->obtenerNivelEsperado(
+   175→                [
+   176→                    ['minimo' => 0, 'maximo' => 40, 'texto' => 'Bajo'],
+   177→                    ['minimo' => 40, 'maximo' => 70, 'texto' => 'Medio'],
+   178→                    ['minimo' => 70, 'maximo' => 101, 'texto' => 'Alto']
+   179→                ],
+   180→                round($dimension['limite_superior'])
+   181→            );
+   182→            $this->mostrarRasgosPersonalidad((object) [
+   183→                'x'                => 5, 'y' => $y, 'width' => 192, 'height' => 60, 'color1' => $colores_dimensiones[$i][0], 'color2' => $colores_dimensiones[$i][1],
+   184→                'rasgo'            => $dimension,
+   185→                'nivel_esperado'   => $nivel_esperado['texto'],
+   186→                'nivel_encontrado' => $this->obtenerNivelEsperado(
+   187→                    [
+   188→                        ['minimo' => 0, 'maximo' => 40, 'texto' => 'Bajo'],
+   189→                        ['minimo' => 40, 'maximo' => 70, 'texto' => 'Medio'],
+   190→                        ['minimo' => 70, 'maximo' => 101, 'texto' => 'Alto']
+   191→                    ],
+   192→                    round($dimension['puntaje_transformado'])
+   193→                )['texto'],
+   194→            ]);
+   195→            $y += 65;
+   196→
+   197→            if ($i == 1) {
+   198→                $this->agregarHoja();
+   199→                $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 90, 'titulo' => 'RASGOS DE PERSONALIDAD', 'color' => '#136C92', 'icono' => 'icono-personalidad.png', 'x_icono' => 78, 'prueba_id' => $this->agenda->prueba_id]);
+   200→                $y = 50;
+   201→            }
+   202→        }
+   203→
+   204→        // HOJA COMPETENCIAS TRANSVERSALES
+   205→        $y = 56;
+   206→
+   207→        foreach ($this->resultados[1]['dimensiones'] as $i => $dimension) {
+   208→            if ($i == 0 || $i % 3 == 0) {
+   209→                $this->agregarHoja();
+   210→                $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 90, 'titulo' => 'COMPETENCIAS TRANSVERSALES', 'color' => '#6BA9C2', 'icono' => 'icono-transversales.png', 'x_icono' => 73, 'prueba_id' => $this->agenda->prueba_id]);
+   211→                $this->mostrarImagen((object) [
+   212→                    'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/rangos-transversales.png"), 'x' => 6, 'y' => 45, 'width' => 199
+   213→                ]);
+   214→                $y = 58;
+   215→            }
+   216→            $nivel_encontrado = $this->obtenerNivelEsperado(
+   217→                [
+   218→                    ['minimo' => 0, 'maximo' => 49, 'texto' => 'Bajo', 'color' => '#ED1C24'],
+   219→                    ['minimo' => 49, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#FCDC2C'],
+   220→                    ['minimo' => 70, 'maximo' => 90, 'texto' => 'Alto', 'color' => '#88BB33'],
+   221→                    ['minimo' => 90, 'maximo' => 101, 'texto' => 'Avanzado', 'color' => '#19AAE2']
+   222→                ],
+   223→                round($dimension['puntaje_transformado'])
+   224→            );
+   225→            $nivel_esperado = $this->obtenerNivelEsperado(
+   226→                [
+   227→                    ['minimo' => 0, 'maximo' => 49, 'texto' => 'Bajo', 'color' => '#ED1C24'],
+   228→                    ['minimo' => 49, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#FCDC2C'],
+   229→                    ['minimo' => 70, 'maximo' => 90, 'texto' => 'Alto', 'color' => '#88BB33'],
+   230→                    ['minimo' => 90, 'maximo' => 101, 'texto' => 'Avanzado', 'color' => '#19AAE2']
+   231→                ],
+   232→                round($dimension['limite_superior'])
+   233→            );
+   234→            $this->mostrarRasgosDimensiones((object) [
+   235→                'x'                => 5, 'y' => $y, 'width' => 200, 'height' => 58, 'color1' => $nivel_encontrado['color'], 'color2' => $nivel_encontrado['color'], 'color_dimension' => '#21B0EB', 'color_nivel_encontrado' => $nivel_encontrado['color'], 'color_nivel_esperado' => $nivel_esperado['color'],
+   236→                'rasgo'            => $dimension,
+   237→                'nivel_esperado'   => $nivel_esperado['texto'],
+   238→                'nivel_encontrado' => $nivel_encontrado['texto']
+   239→            ]);
+   240→            $y += 65;
+   241→        }
+   242→
+   243→        // HOJA COMPETENCIAS ESPECÍFICAS
+   244→        $y = 56;
+   245→
+   246→        foreach ($this->resultados[2]['dimensiones'] as $i => $dimension) {
+   247→            if ($i == 0 || $i % 3 == 0) {
+   248→                $this->agregarHoja();
+   249→                $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 80, 'titulo' => 'COMPETENCIAS ESPECÍFICAS', 'color' => '#0D5573', 'icono' => 'icono-especificas.png', 'x_icono' => 76, 'prueba_id' => $this->agenda->prueba_id]);
+   250→                $this->mostrarImagen((object) [
+   251→                    'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/rangos-transversales.png"), 'x' => 6, 'y' => 45, 'width' => 199
+   252→                ]);
+   253→                $y = 58;
+   254→            }
+   255→            $nivel_encontrado = $this->obtenerNivelEsperado(
+   256→                [
+   257→                    ['minimo' => 0, 'maximo' => 49, 'texto' => 'Bajo', 'color' => '#ED1C24'],
+   258→                    ['minimo' => 49, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#FCDC2C'],
+   259→                    ['minimo' => 70, 'maximo' => 90, 'texto' => 'Alto', 'color' => '#88BB33'],
+   260→                    ['minimo' => 90, 'maximo' => 101, 'texto' => 'Avanzado', 'color' => '#19AAE2']
+   261→                ],
+   262→                round($dimension['puntaje_transformado'])
+   263→            );
+   264→            $nivel_esperado = $this->obtenerNivelEsperado(
+   265→                [
+   266→                    ['minimo' => 0, 'maximo' => 49, 'texto' => 'Bajo', 'color' => '#ED1C24'],
+   267→                    ['minimo' => 49, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#FCDC2C'],
+   268→                    ['minimo' => 70, 'maximo' => 90, 'texto' => 'Alto', 'color' => '#88BB33'],
+   269→                    ['minimo' => 90, 'maximo' => 101, 'texto' => 'Avanzado', 'color' => '#19AAE2']
+   270→                ],
+   271→                round($dimension['limite_superior'])
+   272→            );
+   273→            $this->mostrarRasgosDimensiones((object) [
+   274→                'x'                => 5, 'y' => $y, 'width' => 200, 'height' => 58, 'color1' => $nivel_encontrado['color'], 'color2' => $nivel_encontrado['color'], 'color_dimension' => '#21B0EB', 'color_nivel_encontrado' => $nivel_encontrado['color'], 'color_nivel_esperado' => $nivel_esperado['color'],
+   275→                'rasgo'            => $dimension,
+   276→                'nivel_esperado'   => $nivel_esperado['texto'],
+   277→                'nivel_encontrado' => $nivel_encontrado['texto']
+   278→            ]);
+   279→            $y += 63;
+   280→        }
+   281→
+   282→        // HOJA RIESGOS LABORALES
+   283→        $y = 58;
+   284→
+   285→        foreach ($this->resultados[3]['dimensiones'] as $i => $dimension) {
+   286→            if ($i == 0 || $i % 3 == 0) {
+   287→                $this->agregarHoja();
+   288→                $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 60, 'titulo' => 'RIESGOS LABORALES', 'color' => '#0074A5', 'icono' => 'icono-riesgos.png', 'x_icono' => 84, 'prueba_id' => $this->agenda->prueba_id]);
+   289→                $this->mostrarImagen((object) [
+   290→                    'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/rangos-laborales.png"), 'x' => 6, 'y' => 45, 'width' => 199
+   291→                ]);
+   292→                $y = 58;
+   293→            }
+   294→            $nivel_encontrado = $this->obtenerNivelEsperado(
+   295→                [
+   296→                    ['minimo' => 0, 'maximo' => 40, 'texto' => 'Bajo', 'color' => '#FFEAEB'],
+   297→                    ['minimo' => 40, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#F89699'],
+   298→                    ['minimo' => 70, 'maximo' => 101, 'texto' => 'Alto', 'color' => '#ED1C24'],
+   299→                ],
+   300→                round($dimension['puntaje_transformado'])
+   301→            );
+   302→            $nivel_esperado = $this->obtenerNivelEsperado(
+   303→                [
+   304→                    ['minimo' => 0, 'maximo' => 40, 'texto' => 'Bajo', 'color' => '#FFEAEB'],
+   305→                    ['minimo' => 40, 'maximo' => 70, 'texto' => 'Medio', 'color' => '#F89699'],
+   306→                    ['minimo' => 70, 'maximo' => 101, 'texto' => 'Alto', 'color' => '#ED1C24'],
+   307→                ],
+   308→                round($dimension['limite_superior'])
+   309→            );
+   310→            $this->mostrarRasgosDimensiones((object) [
+   311→                'x'                => 5, 'y' => $y, 'width' => 200, 'height' => 48, 'color1' => $nivel_encontrado['color'], 'color2' => $nivel_encontrado['color'], 'color_dimension' => '#21B0EB', 'color_nivel_encontrado' => $nivel_encontrado['color'], 'color_nivel_esperado' => $nivel_esperado['color'],
+   312→                'rasgo'            => $dimension,
+   313→                'nivel_esperado'   => $nivel_esperado['texto'],
+   314→                'nivel_encontrado' => $nivel_encontrado['texto'],
+   315→                'riesgo_laboral'   => true
+   316→            ]);
+   317→            $y += 53;
+   318→        }
+   319→
+   320→        // HOJAS PREGUNTAS A PROFUNDIZAR EN LA ENTREVISTA
+   321→        if (is_array($this->preguntas_entrevista)) {
+   322→            $preguntasEntrevista = $this->preguntas_entrevista;
+   323→        } elseif (is_object($this->preguntas_entrevista)) {
+   324→            $preguntasEntrevista = (array) $this->preguntas_entrevista;
+   325→        } else {
+   326→            $preguntasEntrevista = [];
+   327→        }
+   328→
+   329→        $preguntasPersonalidad              = $this->obtenerPreguntasEntrevistaPorFactor($preguntasEntrevista, 'Personalidad');
+   330→        $preguntasCompetenciasTransversales = $this->obtenerPreguntasEntrevistaPorFactor($preguntasEntrevista, 'Competencias Transversales');
+   331→        $preguntasCompetenciasEspecificas   = $this->obtenerPreguntasEntrevistaPorFactor($preguntasEntrevista, 'Competencias Específicas');
+   332→        $preguntasRiesgosLaborales          = $this->obtenerPreguntasEntrevistaPorFactor($preguntasEntrevista, 'Riesgos Laborales');
+   333→
+   334→        $this->agregarHoja();
+   335→        $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 104, 'titulo' => 'PREGUNTAS A PROFUNDIZAR EN LA ENTREVISTA', 'color' => '#21B0EB']);
+   336→        $this->mostrarImagen((object) [
+   337→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/fondo-preguntas.png"), 'x' => 6, 'y' => 50, 'width' => 198.5
+   338→        ]);
+   339→        $this->mostrarPreguntasEntrevista((object) [
+   340→            'x'         => 10, 'y' => 54.2, 'width' => 190, 'height' => 30, 'color1' => '#E9F5FA', 'color2' => '#21B0EB',
+   341→            'icono'     => 'preguntas-personalidad.png',
+   342→            'titulo'    => 'Preguntas orientadas a la personalidad',
+   343→            'preguntas' => $preguntasPersonalidad
+   344→        ]);
+   345→        $this->mostrarPreguntasEntrevista((object) [
+   346→            'x'         => 10, 'y' => 152, 'width' => 190, 'height' => 30, 'color1' => '#E9F5FA', 'color2' => '#21B0EB',
+   347→            'icono'     => 'preguntas-transversales.png',
+   348→            'titulo'    => 'Preguntas orientadas a competencias transversales',
+   349→            'preguntas' => $preguntasCompetenciasTransversales
+   350→        ]);
+   351→
+   352→        $this->agregarHoja();
+   353→        $this->tituloSeccionHoja((object) ['y' => 35, 'width' => 104, 'titulo' => 'PREGUNTAS A PROFUNDIZAR EN LA ENTREVISTA', 'color' => '#21B0EB']);
+   354→        $this->mostrarImagen((object) [
+   355→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/fondo-preguntas.png"), 'x' => 6, 'y' => 50, 'width' => 198.5
+   356→        ]);
+   357→
+   358→        if (!empty($preguntasCompetenciasEspecificas)) {
+   359→            $this->mostrarPreguntasEntrevista((object) [
+   360→                'x'         => 10, 'y' => 54.2, 'width' => 190, 'height' => 30, 'color1' => '#E9F5FA', 'color2' => '#21B0EB',
+   361→                'icono'     => 'preguntas-personalidad.png',
+   362→                'titulo'    => 'Preguntas orientadas a competencias específicas',
+   363→                'preguntas' => $preguntasCompetenciasEspecificas
+   364→            ]);
+   365→        }
+   366→
+   367→        if (!empty($preguntasRiesgosLaborales)) {
+   368→            $this->mostrarPreguntasEntrevista((object) [
+   369→                'x'         => 10, 'y' => 152, 'width' => 190, 'height' => 30, 'color1' => '#E9F5FA', 'color2' => '#21B0EB',
+   370→                'icono'     => 'preguntas-transversales.png',
+   371→                'titulo'    => 'Preguntas orientadas a riesgos laborales',
+   372→                'preguntas' => $preguntasRiesgosLaborales
+   373→            ]);
+   374→        }
+   375→
+   376→        $this->mostrarRegistroFotografico();
+   377→
+   378→        $this->mpdf->SetTitle('Reporte ten DISC Plus - ' . $this->agenda->id);
+   379→        $this->vaciarBuffer();
+   380→
+   381→        return $this->mpdf->Output('', 'S');
+   382→    }
+   383→
+   384→    /**
+   385→     * Función para agregar una nueva hoja al reporte.
+   386→     *
+   387→     * @param bool $mostrar_encabezado
+   388→     * @param bool $mostrar_pie_pagina
+   389→     * @return void
+   390→     * @author José Manuel Jiménez
+   391→     */
+   392→    public function agregarHoja($mostrar_encabezado = true, $mostrar_pie_pagina = true) {
+   393→        $this->vaciarBuffer();
+   394→        $this->mpdf->AddPage();
+   395→
+   396→        if ($mostrar_encabezado) {
+   397→            $this->mostrarEncabezado($this);
+   398→        }
+   399→
+   400→        if ($mostrar_pie_pagina) {
+   401→            $this->mostrarPiePagina($this);
+   402→        }
+   403→    }
+   404→
+   405→    /**
+   406→     * Función para mostrar el resultado del concepto global.
+   407→     *
+   408→     * @param int $ajuste
+   409→     * @return void
+   410→     * @author José Manuel Jiménez
+   411→     */
+   412→    public function mostrarResultadoConceptoGlobal($ajuste) {
+   413→        $rangos_ajuste = [
+   414→            [
+   415→                'minimo' => 0,
+   416→                'maximo' => 59,
+   417→                'imagen' => 'no-recomendado.png',
+   418→                'texto'  => 'No recomendado'
+   419→            ],
+   420→            [
+   421→                'minimo' => 60,
+   422→                'maximo' => 75,
+   423→                'imagen' => 'recomendado-sugerencias.png',
+   424→                'texto'  => 'Recomendado con sugerencias'
+   425→            ],
+   426→            [
+   427→                'minimo' => 76,
+   428→                'maximo' => 101,
+   429→                'imagen' => 'recomendado.png',
+   430→                'texto'  => 'Recomendado'
+   431→            ],
+   432→        ];
+   433→        $resultado = null;
+   434→
+   435→        foreach ($rangos_ajuste as $rango) {
+   436→            if ($ajuste >= $rango['minimo'] && $ajuste <= $rango['maximo']) {
+   437→                $resultado = $rango;
+   438→                break;
+   439→            }
+   440→        }
+   441→
+   442→        if ($resultado) {
+   443→            $this->mostrarImagen((object) [
+   444→                'url' => public_path("imagenes/reportes/{$this->agenda->prueba_id}/{$resultado['imagen']}"),
+   445→                'x'   => 24, 'y' => 90, 'width' => 16
+   446→            ]);
+   447→            $this->escribirHTML('
+   448→                <div style="position: absolute; left: 5mm; top: 110mm; width: 107mm; font-size: 15px; color: #000; width: 56mm; text-align: center; font-weight: bold;">
+   449→                    ' . $resultado['texto'] . '
+   450→                </div>
+   451→            ');
+   452→        }
+   453→        $this->escribirHTML('
+   454→            <div style="position: absolute; left: 55mm; top: 90mm; width: 107mm; font-size: 84px; color: #1D1D1D; width: 65mm; text-align: center; font-weight: bold;">
+   455→                ' . $ajuste . '%
+   456→            </div>
+   457→        ');
+   458→    }
+   459→
+   460→    /**
+   461→     * Función para obtener el nivel de sinceridad de las respuestas.
+   462→     *
+   463→     * @param object $datos
+   464→     * @return void
+   465→     * @author José Manuel Jiménez
+   466→     */
+   467→    public function obtenerNivelSinceridad($datos) {
+   468→        $rangos_ajuste = [
+   469→            [
+   470→                'minimo' => 0,
+   471→                'maximo' => 40,
+   472→                'texto'  => 'Bajo',
+   473→                'color1' => 'rgba(237, 28, 36, 0.15)',
+   474→                'color2' => 'rgba(237, 28, 36, 1)',
+   475→            ],
+   476→            [
+   477→                'minimo' => 41,
+   478→                'maximo' => 70,
+   479→                'texto'  => 'Medio',
+   480→                'color1' => 'rgba(252, 220, 44, 0.2)',
+   481→                'color2' => 'rgba(252, 220, 44, 1)',
+   482→            ],
+   483→            [
+   484→                'minimo' => 71,
+   485→                'maximo' => 100,
+   486→                'texto'  => 'Alto',
+   487→                'color1' => 'rgba(136, 187, 51, 0.2)',
+   488→                'color2' => 'rgba(136, 187, 51, 1)',
+   489→            ],
+   490→        ];
+   491→        $ajuste    = $this->nivel_sinceridad['puntaje_transformado'] ?? 0;
+   492→        $resultado = null;
+   493→
+   494→        foreach ($rangos_ajuste as $rango) {
+   495→            if ($ajuste >= $rango['minimo'] && $ajuste <= $rango['maximo']) {
+   496→                $resultado = $rango;
+   497→                break;
+   498→            }
+   499→        }
+   500→
+   501→        if ($resultado) {
+   502→            $this->mostrarResultadoCirculos($datos, $resultado, $ajuste);
+   503→        }
+   504→    }
+   505→
+   506→    /**
+   507→     * Normalizar competencias por mejorar para mostrar siempre 2 espacios en el resumen.
+   508→     *
+   509→     * @param array|\Illuminate\Support\Collection $competencias_por_mejorar
+   510→     * @return array
+   511→     * @author Sergio Vargas
+   512→     */
+   513→    private function normalizarCompetenciasPorMejorarResumen($competencias_por_mejorar): array {
+   514→        $competencias = collect($competencias_por_mejorar)
+   515→            ->map(function ($competencia) {
+   516→                if (!is_array($competencia)) {
+   517→                    return null;
+   518→                }
+   519→
+   520→                return [
+   521→                    'nombre'               => $competencia['nombre'] ?? 'Sin competencias por mejorar',
+   522→                    'puntaje_transformado' => $competencia['puntaje_transformado'] ?? null
+   523→                ];
+   524→            })
+   525→            ->filter()
+   526→            ->values();
+   527→
+   528→        while ($competencias->count() < 2) {
+   529→            $competencias->push([
+   530→                'nombre'               => 'Sin competencias por mejorar',
+   531→                'puntaje_transformado' => null
+   532→            ]);
+   533→        }
+   534→
+   535→        return $competencias->take(2)->values()->all();
+   536→    }
+   537→
+   538→    /**
+   539→     * Normalizar competencias destacadas para mostrar siempre 2 espacios en el resumen.
+   540→     *
+   541→     * @param array|\Illuminate\Support\Collection $competencias_destacadas
+   542→     * @return array
+   543→     */
+   544→    private function normalizarCompetenciasDestacadasResumen($competencias_destacadas): array {
+   545→        $competencias = collect($competencias_destacadas)
+   546→            ->map(function ($competencia) {
+   547→                if (!is_array($competencia)) {
+   548→                    return null;
+   549→                }
+   550→
+   551→                return [
+   552→                    'nombre'               => $competencia['nombre'] ?? 'Sin competencias destacadas',
+   553→                    'puntaje_transformado' => $competencia['puntaje_transformado'] ?? null
+   554→                ];
+   555→            })
+   556→            ->filter()
+   557→            ->values();
+   558→
+   559→        while ($competencias->count() < 2) {
+   560→            $competencias->push([
+   561→                'nombre'               => 'Sin competencias destacadas',
+   562→                'puntaje_transformado' => null
+   563→            ]);
+   564→        }
+   565→
+   566→        return $competencias->take(2)->values()->all();
+   567→    }
+   568→
+   569→    /**
+   570→     * Formatear el puntaje para la sección de competencias por mejorar del resumen.
+   571→     *
+   572→     * @param mixed $puntaje
+   573→     * @return string
+   574→     */
+   575→    private function formatearPuntajeCompetenciaResumen($puntaje): string {
+   576→        if (!is_numeric($puntaje)) {
+   577→            return '-';
+   578→        }
+   579→
+   580→        return (string) round((float) $puntaje);
+   581→    }
+   582→
+   583→    /**
+   584→     * Función para mostrar los porcentajes de personalidad.
+   585→     *
+   586→     * @param object $datos
+   587→     * @return void
+   588→     * @author José Manuel Jiménez
+   589→     */
+   590→    public function mostrarPorcentajesPersonalidad($datos) {
+   591→        $radio          = 30;
+   592→        $circunferencia = 2 * pi() * $radio;
+   593→        $progreso       = ($circunferencia * $datos->porcentaje) / 100;
+   594→        $restante       = $circunferencia - $progreso;
+   595→        $svg            = '
+   596→            <div style="position: absolute; left: ' . $datos->x . 'mm; top: ' . $datos->y . 'mm; width: ' . $datos->width . 'mm; text-align: center; font-family: sans-serif;">
+   597→                <svg width="' . $datos->width . 'mm" height="' . $datos->width . 'mm" viewBox="0 0 100 100">
+   598→                    <circle cx="50" cy="50" r="' . $radio . '" stroke="#E6E6E6" stroke-width="1.4" fill="#F5F0FB" />
+   599→                    <circle cx="50" cy="50" r="' . $radio - 3 . '" stroke="#FFFFFF" stroke-width="4" fill="' . $datos->color2 . '" />
+   600→                    <circle
+   601→                        cx="50" cy="50" r="' . $radio . '"
+   602→                        stroke="' . $datos->color1 . '"
+   603→                        stroke-width="1.4"
+   604→                        fill="none"
+   605→                        stroke-dasharray="' . $progreso . ' ' . $restante . '"
+   606→                        stroke-linecap="round"
+   607→                        transform="rotate(-90 50 50)"
+   608→                    />
+   609→                </svg>
+   610→            </div>
+   611→            <div style="
+   612→                position: absolute;
+   613→                left: ' . $datos->x . 'mm; top: ' . $datos->y + 18 . 'mm;
+   614→                width: ' . $datos->width . 'mm;
+   615→                font-size: 28px;
+   616→                font-weight: bold;
+   617→                color: #1A1A1A;
+   618→                text-align: center;
+   619→                ">
+   620→                ' . $datos->porcentaje . '
+   621→            </div>
+   622→            <div style="
+   623→                position: absolute;
+   624→                left: ' . $datos->x . 'mm; top: ' . $datos->y + 44 . 'mm;
+   625→                width: ' . $datos->width . 'mm;
+   626→                font-size: 16px;
+   627→                font-weight: bold;
+   628→                color: #1A1A1A;
+   629→                text-align: center;
+   630→                ">
+   631→                ' . $datos->rasgo . '
+   632→            </div>
+   633→            <div style="
+   634→                position: absolute;
+   635→                left: ' . $datos->x . 'mm; top: ' . $datos->y + 53 . 'mm;
+   636→                width: ' . $datos->width . 'mm;
+   637→                border-bottom: 3px solid ' . $datos->color1 . ';
+   638→                ">
+   639→            </div>
+   640→        ';
+   641→        $this->mostrarImagen((object) [
+   642→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/flecha-gris-abajo.png"), 'x' => $datos->x + ($datos->width / 2) - 3, 'y' => $datos->y + 37, 'width' => 6
+   643→        ]);
+   644→        $this->escribirHTML($svg);
+   645→    }
+   646→
+   647→    /**
+   648→     * Función para mostrar los circulos de personalidad.
+   649→     *
+   650→     * @param object $datos
+   651→     * @return void
+   652→     * @author José Manuel Jiménez
+   653→     */
+   654→    public function mostrarCirculoPersonalidad($datos) {
+   655→        $radio          = 30;
+   656→        $circunferencia = 2 * pi() * $radio;
+   657→        $svg            = '
+   658→            <div style="position: absolute; left: ' . $datos->x . 'mm; top: ' . $datos->y . 'mm; width: ' . $datos->width . 'mm; text-align: center; font-family: sans-serif;">
+   659→                <svg width="' . $datos->width . 'mm" height="' . $datos->width . 'mm" viewBox="0 0 100 100">
+   660→                    <circle cx="50" cy="50" r="' . $radio . '" stroke="#E6E6E6" stroke-width="1.4" fill="#F5F0FB" />
+   661→                    <circle cx="50" cy="50" r="' . $radio - 3 . '" stroke="#FFFFFF" stroke-width="4" fill="' . $datos->color1 . '" />
+   662→                    <circle
+   663→                        cx="50" cy="50" r="' . $radio . '"
+   664→                        stroke="' . $datos->color1 . '"
+   665→                        stroke-width="1.4"
+   666→                        fill="none"
+   667→                        stroke-linecap="round"
+   668→                        transform="rotate(-90 50 50)"
+   669→                    />
+   670→                </svg>
+   671→            </div>
+   672→            <div style="
+   673→                position: absolute;
+   674→                left: ' . $datos->x . 'mm; top: ' . $datos->y + 2.5 . 'mm;
+   675→                width: ' . $datos->width . 'mm;
+   676→                font-size: 14px;
+   677→                font-weight: bold;
+   678→                color: #FFFFFF;
+   679→                text-align: center;
+   680→                ">
+   681→                ' . $datos->rasgo . '
+   682→            </div>
+   683→        ';
+   684→        $this->escribirHTML($svg);
+   685→    }
+   686→
+   687→    /**
+   688→     * Función para mostrar el recuadro de una dimensión.
+   689→     *
+   690→     * @param object $datos
+   691→     * @return void
+   692→     * @author José Manuel Jiménez
+   693→     * @author Andres Gonzalez
+   694→     */
+   695→    public function mostrarRecuadroDimension($datos) {
+   696→        $this->crearRectanguloBlancoBordeGris((object) [
+   697→            'x' => $datos->x, 'y' => $datos->y, 'width' => $datos->width, 'height' => $datos->height
+   698→        ]);
+   699→        $this->escribirHTML('
+   700→            <div style="position: absolute; left: ' . ($datos->x + 4) . 'mm; top: ' . ($datos->y + 3) . 'mm; font-size: 16px; font-weight: bold; color: ' . (isset($datos->color_dimension) ? $datos->color_dimension : '#000') . '">
+   701→                ' . $datos->rasgo['nombre'] . '
+   702→            </div>
+   703→            <div style="position: absolute; left: ' . ($datos->x + 4) . 'mm; top: ' . ($datos->y + 13) . 'mm; font-size: 11px; color: #000; width: 89mm;">
+   704→                ' . $datos->rasgo['descripcion'] . '
+   705→            </div>
+   706→        ');
+   707→    }
+   708→
+   709→    /**
+   710→     * Función para mostrar el nivel esperado y encontrado de una dimensión.
+   711→     *
+   712→     * @param object $datos
+   713→     * @return void
+   714→     * @author José Manuel Jiménez
+   715→     * @author Andres Gonzalez
+   716→     */
+   717→    public function mostrarNivelEsperadoDimension($datos) {
+   718→        $this->subtituloTriangulo((object) ['x' => 109, 'y' => $datos->y + 4, 'width' => 6, 'height' => 12, 'color' => $this->colores_reporte[0], 'titulo' => 'Nivel esperado', 'font_size' => 10]);
+   719→        $this->escribirHTML('
+   720→            <div style="position: absolute; left: 133mm; top: ' . ($datos->y + 3) . 'mm; font-size: 10px; font-weight: bold; color: #000; width: 17mm; border: 1px solid ' . (isset($datos->color_nivel_esperado) ? $datos->color_nivel_esperado : '#B0B0B0') . '; border-radius: 50%; height: 4mm; text-align: center; padding-top: 0.4mm;">
+   721→                ' . $datos->nivel_esperado . '
+   722→            </div>
+   723→        ');
+   724→        $this->subtituloTriangulo((object) ['x' => 157.5, 'y' => $datos->y + 4, 'width' => 6, 'height' => 12, 'color' => $this->colores_reporte[0], 'titulo' => 'Nivel encontrado', 'font_size' => 10]);
+   725→        $this->escribirHTML('
+   726→            <div style="position: absolute; left: 184mm; top: ' . ($datos->y + 3) . 'mm; font-size: 10px; font-weight: bold; color: #000; width: 17mm; border: 1px solid ' . (isset($datos->color_nivel_encontrado) ? $datos->color_nivel_encontrado : '#B0B0B0') . '; border-radius: 50%; height: 4mm; text-align: center; padding-top: 0.4mm;">
+   727→                ' . $datos->nivel_encontrado . '
+   728→            </div>
+   729→        ');
+   730→    }
+   731→
+   732→    /**
+   733→     * Función para mostrar el puntaje de una dimensión.
+   734→     *
+   735→     * @param object $datos
+   736→     * @return void
+   737→     * @author José Manuel Jiménez
+   738→     * @author Andres Gonzalez
+   739→     */
+   740→    public function mostrarPuntajeDimension($datos) {
+   741→        $restar_y = 0;
+   742→
+   743→        if (isset($datos->riesgo_laboral) && $datos->riesgo_laboral == true) {
+   744→            $restar_y = 9;
+   745→        }
+   746→        $this->crearRectanguloBlancoBordeGris((object) [
+   747→            'x' => 109, 'y' => $datos->y + 13 - $restar_y, 'width' => 92.5, 'height' => 23
+   748→        ]);
+   749→        $this->escribirHTML('
+   750→            <div style="position: absolute; left: 115mm; top: ' . ($datos->y + 21.5 - $restar_y) . 'mm; font-size: 16px; font-weight: bold; color: #666666;">Puntaje</div>
+   751→        ');
+   752→        $this->subtituloTriangulo(
+   753→            (object) ['x' => 135, 'y' => $datos->y + 23 - $restar_y, 'width' => 6, 'height' => 12, 'color' => '#21B0EB', 'titulo' => '']
+   754→        );
+   755→        $width_grafica      = 46;
+   756→        $porcentaje_grafica = ($datos->rasgo['puntaje_transformado'] / 100) * $width_grafica;
+   757→
+   758→        if ($porcentaje_grafica < 4) {
+   759→            $porcentaje_grafica = 4;
+   760→        }
+   761→        $this->escribirHTML('
+   762→            <div style="position: absolute; left: 140mm; top: ' . ($datos->y + 23 - $restar_y) . 'mm; width: ' . $width_grafica . 'mm; border-radius: 50%; height: 3.2mm; background: #CACACA;"></div>
+   763→            <div style="position: absolute; left: 140mm; top: ' . ($datos->y + 23 - $restar_y) . 'mm; width: ' . $porcentaje_grafica . 'mm; border-radius: 50%; height: 3.2mm; background: linear-gradient(180deg, ' . $datos->color1 . ' 0%, ' . $datos->color2 . ' 100%);"></div>
+   764→            <div style="position: absolute; left: 189mm; top: ' . ($datos->y + 20 - $restar_y) . 'mm; width: 8mm; border-radius: 50%; height: 8mm; border: 0.5mm solid ' . $datos->color1 . ';"></div>
+   765→            <div style="position: absolute; left: 189.5mm; top: ' . ($datos->y + 22 - $restar_y) . 'mm; width: 8mm; text-align: center; color: #666666; font-weight: bold;">' . round($datos->rasgo['puntaje_transformado']) . '</div>
+   766→        ');
+   767→    }
+   768→
+   769→    /**
+   770→     * Función para mostrar la interpretación de una dimensión.
+   771→     *
+   772→     * @param object $datos
+   773→     * @return void
+   774→     * @author José Manuel Jiménez
+   775→     * @author Andres Gonzalez
+   776→     */
+   777→    public function mostrarInterpretacionDimension($datos) {
+   778→        $restar_y = 0;
+   779→
+   780→        if (isset($datos->riesgo_laboral) && $datos->riesgo_laboral == true) {
+   781→            $restar_y = 8;
+   782→        }
+   783→        $this->crearRectanguloGrisSeccion((object) ['x' => $datos->x + 4, 'y' => ($datos->y + 41 - $restar_y), 'width' => $datos->width - 7, 'height' => 13]);
+   784→        $this->mostrarImagen((object) [
+   785→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/flecha-gris-derecha.png"), 'x' => $datos->x + 7.5, 'y' => $datos->y + 44.5 - $restar_y, 'width' => 6
+   786→        ]);
+   787→        $this->escribirHTML('
+   788→            <div style="position: absolute; left: ' . ($datos->x + 16) . 'mm; top: ' . ($datos->y + 44 - $restar_y) . 'mm; font-size: 11px; color: #000; width: ' . $datos->width - 23 . 'mm;">
+   789→                ' . str_replace('%NOMBRE%', $this->agenda->evaluado->nombres, $datos->rasgo['texto_interpretacion']) . '
+   790→            </div>
+   791→        ');
+   792→    }
+   793→
+   794→    /**
+   795→     * Función para mostrar los rasgos de personalidad.
+   796→     *
+   797→     * @param object $datos
+   798→     * @return void
+   799→     * @author José Manuel Jiménez
+   800→     */
+   801→    public function mostrarRasgosPersonalidad($datos) {
+   802→        $this->escribirHTML('
+   803→            <div style="position: absolute; left: ' . ($datos->x + 1.4) . 'mm; top: ' . $datos->y . 'mm; width: 0.5mm; height: ' . $datos->height . 'mm; background-color: ' . $datos->color1 . ';"></div>
+   804→        ');
+   805→        $this->mostrarCirculoPersonalidad((object) [
+   806→            'x' => 1.5, 'y' => $datos->y - 4 + ($datos->height / 2), 'width' => 10, 'rasgo' => substr($datos->rasgo['nombre'], 0, 1), 'color1' => $datos->color1
+   807→        ]);
+   808→        $datos->x += 8;
+   809→        $this->mostrarRecuadroDimension($datos);
+   810→        $datos->x -= 8;
+   811→        $this->mostrarNivelEsperadoDimension($datos);
+   812→        $this->mostrarPuntajeDimension($datos);
+   813→        $datos->x += 8;
+   814→        $this->mostrarInterpretacionDimension($datos);
+   815→    }
+   816→
+   817→    /**
+   818→     * Función para mostrar los rasgos transversales específicas de riesgos.
+   819→     *
+   820→     * @param object $datos
+   821→     * @return void
+   822→     * @author José Manuel Jiménez
+   823→     * @author Andres Gonzalez
+   824→     */
+   825→    public function mostrarRasgosDimensiones($datos) {
+   826→        $this->mostrarRecuadroDimension($datos);
+   827→
+   828→        if (!isset($datos->riesgo_laboral) || $datos->riesgo_laboral != true) {
+   829→            $this->mostrarNivelEsperadoDimension($datos);
+   830→        }
+   831→        $this->mostrarPuntajeDimension($datos);
+   832→        $this->mostrarInterpretacionDimension($datos);
+   833→    }
+   834→
+   835→    /**
+   836→     * Obtener las preguntas de entrevista por nombre de factor.
+   837→     * Se normaliza la clave para evitar errores por mayúsculas o espacios extra.
+   838→     *
+   839→     * @param array $preguntas_entrevista
+   840→     * @param string $factor
+   841→     * @return array
+   842→     */
+   843→    private function obtenerPreguntasEntrevistaPorFactor(array $preguntas_entrevista, string $factor): array {
+   844→        if (isset($preguntas_entrevista[$factor]) && is_array($preguntas_entrevista[$factor])) {
+   845→            return $preguntas_entrevista[$factor];
+   846→        }
+   847→
+   848→        $factor_normalizado = $this->normalizarClavePreguntasEntrevista($factor);
+   849→
+   850→        foreach ($preguntas_entrevista as $nombre_factor => $preguntas) {
+   851→            if ($this->normalizarClavePreguntasEntrevista((string) $nombre_factor) === $factor_normalizado && is_array($preguntas)) {
+   852→                return $preguntas;
+   853→            }
+   854→        }
+   855→
+   856→        return [];
+   857→    }
+   858→
+   859→    /**
+   860→     * Normalizar nombre de factor para comparar claves de preguntas.
+   861→     *
+   862→     * @param string $clave
+   863→     * @return string
+   864→     */
+   865→    private function normalizarClavePreguntasEntrevista(string $clave): string {
+   866→        $clave = trim($clave);
+   867→        $clave = preg_replace('/\s+/', ' ', $clave) ?? $clave;
+   868→
+   869→        return function_exists('mb_strtolower') ? mb_strtolower($clave) : strtolower($clave);
+   870→    }
+   871→
+   872→    /**
+   873→     * Función para mostrar las preguntas de la entrevista.
+   874→     *
+   875→     * @param object $datos
+   876→     * @return void
+   877→     * @author José Manuel Jiménez
+   878→     */
+   879→    public function mostrarPreguntasEntrevista($datos) {
+   880→        $this->crearRectanguloBlancoBordeGris((object) [
+   881→            'x' => 10, 'y' => $datos->y, 'width' => 189.5, 'height' => 93
+   882→        ]);
+   883→        $this->escribirHTML('
+   884→            <div style="position: absolute; left: 15.5mm; top: ' . $datos->y + 4.8 . 'mm; font-size: 12px; width: 166.5mm; height: 7mm; background-color: #E9F5FA; border-radius: 50%; padding-left: 13mm; padding-top: 2.5mm; font-weight: bold; color: #000;">
+   885→                ' . $datos->titulo . '
+   886→            </div>
+   887→        ');
+   888→        $this->mostrarImagen((object) [
+   889→            'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/" . $datos->icono), 'x' => 20, 'y' => $datos->y + 7.3, 'width' => 5
+   890→        ]);
+   891→        $y = $datos->y + 19.8;
+   892→
+   893→        $preguntas = (isset($datos->preguntas) && is_array($datos->preguntas)) ? $datos->preguntas : [];
+   894→
+   895→        foreach ($preguntas as $i => $pregunta) {
+   896→            if ($i < 5) {
+   897→                $textoPregunta = is_array($pregunta) ? ($pregunta['texto'] ?? '') : '';
+   898→
+   899→                if ($textoPregunta === '') {
+   900→                    continue;
+   901→                }
+   902→
+   903→                $this->mostrarImagen((object) [
+   904→                    'url' => public_path("imagenes/reportes/" . $this->agenda->prueba_id . "/flecha-pregunta.png"), 'x' => 21.5, 'y' => $y - 0.2, 'width' => 4
+   905→                ]);
+   906→                $this->escribirHTML('<div style="position: absolute; left: 27.5mm; top: ' . $y . 'mm; font-size: 10px; width: 167mm; line-height: 3mm;">' . $textoPregunta . '</div>');
+   907→                $y += 8;
+   908→            }
+   909→        }
+   910→    }
+   911→}
+   912→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

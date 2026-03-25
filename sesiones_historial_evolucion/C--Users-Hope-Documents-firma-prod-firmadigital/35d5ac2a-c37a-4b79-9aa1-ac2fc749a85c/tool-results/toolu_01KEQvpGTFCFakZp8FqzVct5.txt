@@ -1,0 +1,2186 @@
+     1→"use strict";
+     2→const { PrismaClient } = require("@prisma/client");
+     3→const db = new PrismaClient();
+     4→const jwt = require("jwt-simple");
+     5→const moment = require("moment");
+     6→const nodemailer = require("nodemailer");
+     7→const config = require("../config");
+     8→const fs = require("fs");
+     9→const crypto = require('crypto');
+    10→const { S3Client, PutObjectCommand, GetObjectCommand, ListObjectsV2Command } = require('@aws-sdk/client-s3');
+    11→const s3Client = new S3Client({ region: 'us-east-1' });
+    12→var jwt_ = require("jsonwebtoken");
+    13→const { getPage, releasePage } = require("../services/puppeteer/browserPool");
+    14→const archiver = require('archiver');
+    15→const { PDFDocument, rgb  } = require('pdf-lib');
+    16→const qr = require('qrcode');
+    17→const pLimit = require('p-limit');
+    18→
+    19→require("dotenv").config();
+    20→const twilio = require('twilio');
+    21→const { generateHeaderTemplate, generateFooterTemplate } = require("./pdfService");
+    22→const client = new twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+    23→
+    24→
+    25→const BUCKET_NAME = process.env.S3_BUCKET;
+    26→
+    27→/* var hostmail = "smtp.office365.com";
+    28→var usermail = "no-responder@quality-sign.co";
+    29→var passmail = "N@r@sponder.123@";
+    30→var portmail = "587"; */
+    31→
+    32→var hostmail = process.env.MAIL_HOST;
+    33→var usermail = process.env.MAIL_USERNAME;
+    34→var passmail = process.env.MAIL_PASSWORD;
+    35→var portmail = process.env.MAIL_PORT;
+    36→
+    37→
+    38→/* var hostmail = process.env.AWS_MAIL_HOST;
+    39→var usermail = process.env.AWS_SMTP_USER;
+    40→var passmail = process.env.AWS_SMTP_PASSWORD;
+    41→var portmail = process.env.AWS_SMTP_PORT;
+    42→ */
+    43→
+    44→function createToken(user) {
+    45→    
+    46→    const payload = {
+    47→        id: user.id,
+    48→        sub: user.id,
+    49→        email: user.email,
+    50→        expiresIn: process.env.JWT_EXPIRES_IN,
+    51→        permissions: user.permissions,
+    52→    };
+    53→
+    54→    return jwt.encode(payload, config.SECRET_TOKEN);
+    55→}
+    56→
+    57→function generateHash(data) {
+    58→    const hash = crypto.createHash('sha256');
+    59→    hash.update(data);
+    60→    return hash.digest('hex');
+    61→}
+    62→
+    63→
+    64→function generate(n) {
+    65→    var add = 1,
+    66→        max = 62 - add; 
+    67→
+    68→    if (n > max) {
+    69→        return generateAlphanumericWithUpperCase(max) + generateAlphanumericWithUpperCase(n - max);
+    70→    }
+    71→
+    72→    var characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'; 
+    73→    var token = '';
+    74→
+    75→    for (var i = 0; i < n; i++) {
+    76→        var randomIndex = Math.floor(Math.random() * characters.length);
+    77→        token += characters.charAt(randomIndex);
+    78→    }
+    79→
+    80→    return token;
+    81→}
+    82→
+    83→
+    84→function createCustomToken(payload) {
+    85→    return jwt.encode(payload, config.SECRET_TOKEN);
+    86→}
+    87→
+    88→async function exportDocumentsToExcel(
+    89→    worksheet_name,
+    90→    columns,
+    91→    data,
+    92→    filename,
+    93→    res
+    94→) {
+    95→    const excelJS = require("exceljs");
+    96→
+    97→    const workbook = new excelJS.Workbook(); // Create a new workbook
+    98→    const imageId1 = workbook.addImage({
+    99→        filename: "./public/images/logo.png",
+   100→        extension: "png",
+   101→    });
+   102→    const worksheet = workbook.addWorksheet(worksheet_name);
+   103→
+   104→    worksheet.addImage(imageId1, {
+   105→        tl: { col: 0, row: 0 },
+   106→        ext: { width: 286, height: 100 },
+   107→    });
+   108→    worksheet.mergeCells("A1:A5");
+   109→
+   110→    var col = [];
+   111→
+   112→    worksheet.getRow(7).font = {
+   113→        name: "Arial",
+   114→        bold: true,
+   115→    };
+   116→
+   117→    /*worksheet.getRow(3).font = {
+   118→        name: "Arial",
+   119→        bold: true,
+   120→        alignment: "center",
+   121→    };*/
+   122→
+   123→    worksheet.columns = columns;
+   124→    for (let i = 0; i < data.length; i++) {
+   125→        const element = data[i];
+   126→        worksheet.addRow(element);
+   127→    }
+   128→
+   129→    //worksheet.getRow(3).values = ["", "", "Quality Sign, "", "", ""];
+   130→    worksheet.getRow(7).values = [
+   131→        "ID",
+   132→        "Compañia",
+   133→        "Nombre de Grupo de Documento",
+   134→        "Nombre Firmante",
+   135→        "Apellido Firmante",
+   136→        "Fecha de Creación",
+   137→        "Estado",
+   138→    ];
+   139→
+   140→    //const _data = worksheet.addRow(data.map((f) => f.header || f.key));
+   141→
+   142→    //worksheet.addRows(_data);
+   143→
+   144→    //for (let j = 0; j < 5; j++) worksheet.addRow({});
+   145→
+   146→    if (data.length == 0)
+   147→        return res.send({
+   148→            status: "false",
+   149→            message: "no data",
+   150→        });
+   151→
+   152→    try {
+   153→        const data = await workbook.xlsx
+   154→            .writeFile(`${process.env.WEB_ROOT}` + filename)
+   155→            .then(() => {
+   156→                res.send({
+   157→                    status: "success",
+   158→                    message: "file successfully downloaded",
+   159→                    path: process.env.WEB_URL + filename,
+   160→                });
+   161→            });
+   162→    } catch (err) {
+   163→        res.send({
+   164→            status: "error",
+   165→            message: "Something went wrong",
+   166→        });
+   167→    }
+   168→}
+   169→
+   170→async function getMailConfig() {
+   171→    console.log(hostmail);
+   172→    console.log(usermail);
+   173→    console.log(passmail);
+   174→    console.log(portmail);
+   175→}
+   176→
+   177→function decodeToken(token) {
+   178→    const decoded = new Promise((resolve, reject) => {
+   179→        try {
+   180→            const payload = jwt.decode(token, process.env.SESSION_SECRET);
+   181→
+   182→            if (payload.exp <= moment().unix()) {
+   183→                reject({
+   184→                    status: 401,
+   185→                    message: "El token ha expirado",
+   186→                });
+   187→            }
+   188→            resolve(payload.sub);
+   189→        } catch (err) {
+   190→            reject({
+   191→                status: 500,
+   192→                message: "Token No Valido",
+   193→            });
+   194→        }
+   195→    });
+   196→
+   197→    return decoded;
+   198→}
+   199→
+   200→
+   201→async function sendChangePasswordEmail(emailTo, password, id) {
+   202→   
+   203→    let transporter = nodemailer.createTransport({
+   204→        host: hostmail,
+   205→        port: portmail,
+   206→        secure: false,
+   207→        auth: {
+   208→            user: usermail, // generated ethereal user
+   209→            pass: passmail, // generated ethereal password
+   210→        },
+   211→    });
+   212→
+   213→    var path = "./templates/change_password.html";
+   214→
+   215→    var html = await readFile(path);
+   216→
+   217→    html = findReplaceString(
+   218→        html,
+   219→        "################LOGOEMPRESA################",
+   220→        "https://quality-sign.s3.amazonaws.com/companies/logos/" + id + ".png"
+   221→    );
+   222→
+   223→    html = findReplaceString(
+   224→        html,
+   225→        "################CODE################",
+   226→        password
+   227→    );
+   228→
+   229→    const mailOptions = {
+   230→        from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+   231→        to: emailTo, // list of receivers
+   232→        subject: "Restablecimiento de contraseña", // Subject line
+   233→        html: html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+   234→    };
+   235→
+   236→    transporter.sendMail(mailOptions, function (err, info) {
+   237→        if (err) console.log(err);
+   238→        else console.log(info);
+   239→    });
+   240→}
+   241→
+   242→async function getContentFromS3(documentIds, s3Keys) { 
+   243→    let contents = {};
+   244→    const private_key = fs.readFileSync("./my_key.key", "utf-8");
+   245→
+   246→    for (let i = 0; i < documentIds.length; i++) {
+   247→        try {
+   248→            const response = await s3Client.send(new GetObjectCommand({ 
+   249→                Bucket: process.env.S3_BUCKET, 
+   250→                Key: s3Keys[i]
+   251→            }));
+   252→
+   253→            const token = await response.Body.transformToString('utf-8');
+   254→            const decoded = jwt_.verify(token, private_key, { algorithms: ["RS512"] });
+   255→            contents[documentIds[i]] = decoded.pdf; 
+   256→
+   257→        } catch (error) {
+   258→            console.error(`Error handling S3 object or JWT for document ID ${documentIds[i]}:`, error);
+   259→        }
+   260→    }
+   261→    return contents;
+   262→}
+   263→
+   264→function makeRandoString(length) {
+   265→    var result = "";
+   266→    //var characters       = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+   267→    var characters = "ABCDEFGHJKLMNPQRSTUVWXYZ123456789";
+   268→    var charactersLength = characters.length;
+   269→    for (var i = 0; i < length; i++) {
+   270→        result += characters.charAt(
+   271→            Math.floor(Math.random() * charactersLength)
+   272→        );
+   273→    }
+   274→    return result;
+   275→}
+   276→
+   277→
+   278→function findReplaceString(str, find, replace) {
+   279→    var escapedFind = find.replace(/([.*+?^=!:${}()|\[\]\/\\])/g, "\\$1");
+   280→    return str.replace(new RegExp(escapedFind, "g"), replace);
+   281→}
+   282→
+   283→async function readFile(path) {
+   284→    return new Promise((resolve, reject) => {
+   285→        fs.readFile(path, "utf8", function (err, data) {
+   286→            if (err) {
+   287→                reject(err);
+   288→            }
+   289→            resolve(data);
+   290→        });
+   291→    });
+   292→}
+   293→
+   294→async function sendSolicitudFirma(
+   295→    emailTo,
+   296→    LOGOEMPRESA,
+   297→    NOMBREDELFIRMANTE,
+   298→    EMPRESASOLICITANTE,
+   299→    EMPRESAUSUARIA,
+   300→    PASSWORD,
+   301→    CADUCAFECHA,
+   302→    CADUCAHORA,
+   303→    URL,
+   304→    CORREO_EMPRESA,
+   305→    GRUPO_DOCUMENTOS,
+   306→    EMAIL_CONTENT = null,
+   307→    userId, 
+   308→    requestId,
+   309→    companyId = null
+   310→) {
+   311→    try {
+   312→        var n = NOMBREDELFIRMANTE;
+   313→        var lang = "es";
+   314→        var email = emailTo;
+   315→
+   316→        var _body = "";
+   317→
+   318→        var _s = "";
+   319→
+   320→        if (lang == "es") {
+   321→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+   322→            _s = "Bienvenido " + n + " a Quality Sign";
+   323→        } else {
+   324→            _body = "Welcome to Quality Sign!!!!<br><br>";
+   325→            _s = "Welcome " + n + " to Quality Sign";
+   326→        }
+   327→
+   328→        var path = "./templates/plantilla_solicitud_firma.html";
+   329→
+   330→        var _html = await readFile(path);
+   331→
+   332→        _html = findReplaceString(
+   333→            _html,
+   334→            "################LOGOEMPRESA################",
+   335→            LOGOEMPRESA
+   336→        );
+   337→        
+   338→        _html = findReplaceString(
+   339→            _html,
+   340→            "################NOMBREDELFIRMANTE################",
+   341→            NOMBREDELFIRMANTE
+   342→        );
+   343→        _html = findReplaceString(
+   344→            _html,
+   345→            "################EMPRESAUSUARIA################",
+   346→            EMPRESAUSUARIA
+   347→        );
+   348→        _html = findReplaceString(
+   349→            _html,
+   350→            "################EMPRESASOLICITANTE################",
+   351→            EMPRESASOLICITANTE
+   352→        );
+   353→        _html = findReplaceString(
+   354→            _html,
+   355→            "################PASSWORD################",
+   356→            PASSWORD
+   357→        );
+   358→        _html = findReplaceString(
+   359→            _html,
+   360→            "################CADUCAFECHA################",
+   361→            CADUCAFECHA
+   362→        );
+   363→        _html = findReplaceString(
+   364→            _html,
+   365→            "################CADUCAHORA################",
+   366→            CADUCAHORA
+   367→        );
+   368→        _html = findReplaceString(
+   369→            _html,
+   370→            "################GRUPO_DOCUMENTOS################",
+   371→            GRUPO_DOCUMENTOS
+   372→        );
+   373→        _html = findReplaceString(
+   374→            _html,
+   375→            "################CORREO_EMPRESA################",
+   376→            CORREO_EMPRESA
+   377→        );
+   378→
+   379→        _html = findReplaceString(
+   380→            _html,
+   381→            "################URL################",
+   382→            URL
+   383→        );
+   384→
+   385→        _html = findReplaceString(
+   386→            _html,
+   387→            "################EMAIL_CONTENT################",
+   388→            EMAIL_CONTENT || ""
+   389→        );
+   390→
+   391→        try {
+   392→
+   393→            let transporter = nodemailer.createTransport({
+   394→                host: hostmail,
+   395→                port: portmail,
+   396→                secure: false,
+   397→                auth: {
+   398→                    user: usermail, 
+   399→                    pass: passmail, 
+   400→                },
+   401→            });
+   402→
+   403→           /*  if (companyId in [23, 24, 25]) {
+   404→
+   405→                headers = {
+   406→                    'X-SES-CONFIGURATION-SET': 'seguimiento-entregas',
+   407→                    'X-Request-ID': requestId,
+   408→                    'X-User-ID': userId,
+   409→                    'X-TYPE': "Envío de solicitud"
+   410→                }
+   411→            } */
+   412→
+   413→            const headers = {
+   414→                'X-SES-CONFIGURATION-SET': 'seguimiento-entregas',
+   415→                'X-Request-ID': requestId,
+   416→                'X-User-ID': userId,
+   417→                'X-TYPE': "Envío de solicitud"
+   418→            }
+   419→            
+   420→            const mailOptions = {
+   421→                from: "Quality Sign <no-responder@quality-sign.co>", 
+   422→                to: email,
+   423→                subject: _s, 
+   424→                html: _html, 
+   425→                headers: headers,
+   426→               
+   427→            };
+   428→           
+   429→            await transporter.sendMail(mailOptions);
+   430→            return { success: true };
+   431→            
+   432→        } catch (e) {
+   433→            console.log(e);
+   434→        }
+   435→    } catch (e) {
+   436→        console.log(e);
+   437→    }
+   438→}
+   439→
+   440→async function getTemplatePreview(
+   441→    LOGOEMPRESA,
+   442→    NOMBREDELFIRMANTE,
+   443→    EMPRESASOLICITANTE,
+   444→    EMPRESAUSUARIA,
+   445→    PASSWORD,
+   446→    CADUCAFECHA,
+   447→    CADUCAHORA,
+   448→    URL,
+   449→    CORREO_EMPRESA,
+   450→    GRUPO_DOCUMENTOS,
+   451→    EMAIL_CONTENT = null
+   452→) {
+   453→
+   454→    try {
+   455→
+   456→        var path = "./templates/plantilla_solicitud_firma.html";
+   457→
+   458→        var _html = await readFile(path);
+   459→
+   460→        _html = findReplaceString(
+   461→            _html,
+   462→            "################LOGOEMPRESA################",
+   463→            LOGOEMPRESA
+   464→        );
+   465→        
+   466→        _html = findReplaceString(
+   467→            _html,
+   468→            "################NOMBREDELFIRMANTE################",
+   469→            NOMBREDELFIRMANTE
+   470→        );
+   471→        _html = findReplaceString(
+   472→            _html,
+   473→            "################EMPRESAUSUARIA################",
+   474→            EMPRESAUSUARIA
+   475→        );
+   476→        _html = findReplaceString(
+   477→            _html,
+   478→            "################EMPRESASOLICITANTE################",
+   479→            EMPRESASOLICITANTE
+   480→        );
+   481→        _html = findReplaceString(
+   482→            _html,
+   483→            "################PASSWORD################",
+   484→            PASSWORD
+   485→        );
+   486→        _html = findReplaceString(
+   487→            _html,
+   488→            "################CADUCAFECHA################",
+   489→            CADUCAFECHA
+   490→        );
+   491→        _html = findReplaceString(
+   492→            _html,
+   493→            "################CADUCAHORA################",
+   494→            CADUCAHORA
+   495→        );
+   496→        _html = findReplaceString(
+   497→            _html,
+   498→            "################GRUPO_DOCUMENTOS################",
+   499→            GRUPO_DOCUMENTOS
+   500→        );
+   501→
+   502→        _html = findReplaceString(
+   503→            _html,
+   504→            "################CORREO_EMPRESA################",
+   505→            CORREO_EMPRESA
+   506→        );
+   507→
+   508→        _html = findReplaceString(
+   509→            _html,
+   510→            "################EMAIL_CONTENT################",
+   511→            EMAIL_CONTENT || ""
+   512→        );
+   513→
+   514→        _html = findReplaceString(
+   515→            _html,
+   516→            "################URL################",
+   517→            URL
+   518→        );
+   519→
+   520→       return _html; 
+   521→
+   522→    } catch (e) {
+   523→        console.log(e);
+   524→    }
+   525→}
+   526→
+   527→async function sendReminderRequest(
+   528→    emailTo,
+   529→    LOGOEMPRESA,
+   530→    NOMBREDELFIRMANTE,
+   531→    EMPRESAUSUARIA,
+   532→    CADUCAFECHA,
+   533→    CADUCAHORA,
+   534→    URL,
+   535→    CORREO_EMPRESA,
+   536→    GRUPO_DOCUMENTOS
+   537→) {
+   538→    try {
+   539→        var n = NOMBREDELFIRMANTE;
+   540→        var lang = "es";
+   541→        var email = emailTo;
+   542→
+   543→        var _body = "";
+   544→
+   545→        var _s = "";
+   546→
+   547→        if (lang == "es") {
+   548→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+   549→            _s = "Recordatorio de firma pendiente de Quality Sign";
+   550→        } else {
+   551→            _body = "Welcome to Quality Sign!!!!<br><br>";
+   552→            _s = "Welcome " + n + " to Quality Sign";
+   553→        }
+   554→
+   555→        var path = "./templates/reminder_request.html";
+   556→
+   557→        var _html = await readFile(path);
+   558→
+   559→        _html = findReplaceString(
+   560→            _html,
+   561→            "################LOGOEMPRESA################",
+   562→            LOGOEMPRESA
+   563→        );
+   564→        
+   565→        _html = findReplaceString(
+   566→            _html,
+   567→            "################NOMBREDELFIRMANTE################",
+   568→            NOMBREDELFIRMANTE
+   569→        );
+   570→        _html = findReplaceString(
+   571→            _html,
+   572→            "################EMPRESAUSUARIA################",
+   573→            EMPRESAUSUARIA
+   574→        );
+   575→       
+   576→        _html = findReplaceString(
+   577→            _html,
+   578→            "################CADUCAFECHA################",
+   579→            CADUCAFECHA
+   580→        );
+   581→        _html = findReplaceString(
+   582→            _html,
+   583→            "################CADUCAHORA################",
+   584→            CADUCAHORA
+   585→        );
+   586→        _html = findReplaceString(
+   587→            _html,
+   588→            "################GRUPO_DOCUMENTOS################",
+   589→            GRUPO_DOCUMENTOS
+   590→        );
+   591→        _html = findReplaceString(
+   592→            _html,
+   593→            "################CORREO_EMPRESA################",
+   594→            CORREO_EMPRESA
+   595→        );
+   596→
+   597→        _html = findReplaceString(
+   598→            _html,
+   599→            "################URL################",
+   600→            URL
+   601→        );
+   602→
+   603→
+   604→        try {
+   605→
+   606→            let transporter = nodemailer.createTransport({
+   607→                host: hostmail,
+   608→                port: portmail,
+   609→                secure: false,
+   610→                auth: {
+   611→                    user: usermail, // generated ethereal user
+   612→                    pass: passmail, // generated ethereal password
+   613→                },
+   614→            });
+   615→            
+   616→
+   617→            const mailOptions = {
+   618→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+   619→                to: email, // list of receivers
+   620→                subject: _s, // Subject line
+   621→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+   622→               /*  headers: {
+   623→                    'X-SES-CONFIGURATION-SET': 'seguimiento-entregas'
+   624→                }, */
+   625→                dsn: {
+   626→                    id: 'some random message specific id',
+   627→                    return: 'headers',
+   628→                    notify: ['failure', 'delay'],
+   629→                    recipient: 'no-responder@quality-sign.co'
+   630→                }
+   631→            };
+   632→           
+   633→            transporter.sendMail(mailOptions, function (err, info) {
+   634→                if (err) {
+   635→                    console.log(err);
+   636→                } 
+   637→                else {
+   638→                    console.log(info);
+   639→
+   640→                }
+   641→                
+   642→            });
+   643→            
+   644→
+   645→
+   646→        } catch (e) {
+   647→            console.log(e);
+   648→        }
+   649→    } catch (e) {
+   650→        console.log(e);
+   651→    }
+   652→}
+   653→
+   654→async function sendCancelSignRequestNotification(
+   655→    emailTo,
+   656→    LOGOEMPRESA,
+   657→    NOMBREDELFIRMANTE,
+   658→    EMPRESAUSUARIA,
+   659→    CORREO_EMPRESA,
+   660→) {
+   661→    try {
+   662→        var n = NOMBREDELFIRMANTE;
+   663→        var lang = "es";
+   664→        var email = emailTo;
+   665→
+   666→        var _body = "";
+   667→
+   668→        var _s = "";
+   669→
+   670→        if (lang == "es") {
+   671→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+   672→            _s = "Solicitud de firma anulada";
+   673→        } else {
+   674→            _body = "Welcome to Quality Sign!!!!<br><br>";
+   675→            _s = "Welcome " + n + " to Quality Sign";
+   676→        }
+   677→
+   678→        var path = "./templates/plantilla_solicitud_anulada.html";
+   679→
+   680→        var _html = await readFile(path);
+   681→
+   682→        _html = findReplaceString(
+   683→            _html,
+   684→            "################LOGOEMPRESA################",
+   685→            LOGOEMPRESA
+   686→        );
+   687→        
+   688→        _html = findReplaceString(
+   689→            _html,
+   690→            "################NOMBREDELFIRMANTE################",
+   691→            NOMBREDELFIRMANTE
+   692→        );
+   693→        _html = findReplaceString(
+   694→            _html,
+   695→            "################EMPRESAUSUARIA################",
+   696→            EMPRESAUSUARIA
+   697→        );
+   698→        
+   699→        _html = findReplaceString(
+   700→            _html,
+   701→            "################CORREO_EMPRESA################",
+   702→            CORREO_EMPRESA
+   703→        );
+   704→
+   705→      
+   706→
+   707→
+   708→        try {
+   709→
+   710→            let transporter = nodemailer.createTransport({
+   711→                host: hostmail,
+   712→                port: portmail,
+   713→                secure: false,
+   714→                auth: {
+   715→                    user: usermail, // generated ethereal user
+   716→                    pass: passmail, // generated ethereal password
+   717→                },
+   718→            });
+   719→            
+   720→
+   721→            const mailOptions = {
+   722→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+   723→                to: email, // list of receivers
+   724→                subject: _s, // Subject line
+   725→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+   726→                dsn: {
+   727→                    id: 'some random message specific id',
+   728→                    return: 'headers',
+   729→                    notify: ['failure', 'delay'],
+   730→                    recipient: 'no-responder@quality-sign.co'
+   731→                }
+   732→            };
+   733→           
+   734→            transporter.sendMail(mailOptions, function (err, info) {
+   735→                if (err) {
+   736→                    console.log(err);
+   737→                } 
+   738→                else {
+   739→                    console.log(info);
+   740→
+   741→                }
+   742→                
+   743→            });
+   744→            
+   745→
+   746→
+   747→        } catch (e) {
+   748→            console.log(e);
+   749→        }
+   750→    } catch (e) {
+   751→        console.log(e);
+   752→    }
+   753→}
+   754→
+   755→async function sendAgradecimientoSolicitudFirma(
+   756→    emailTo,
+   757→    LOGOEMPRESA,
+   758→    NOMBREDELFIRMANTE,
+   759→    EMPRESASOLICITANTE,
+   760→    CADUCAFECHA,
+   761→    CADUCAHORA,
+   762→    CORREO_EMPRESA
+   763→) {
+   764→    try {
+   765→        var n = NOMBREDELFIRMANTE;
+   766→        var lang = "es";
+   767→        var email = emailTo;
+   768→
+   769→        var _body = "";
+   770→
+   771→        var _s = "";
+   772→
+   773→        if (lang == "es") {
+   774→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+   775→            _s = "¡Firma realizada con éxito!";
+   776→        } else {
+   777→            _body = "Welcome to Quality Sign!!!!<br><br>";
+   778→            _s = "Welcome " + n + " to Quality Sign";
+   779→        }
+   780→
+   781→        var path = "./templates/plantilla_agradecimiento_firma.html";
+   782→
+   783→        var _html = await readFile(path);
+   784→
+   785→        _html = findReplaceString(
+   786→            _html,
+   787→            "################LOGOEMPRESA################",
+   788→            LOGOEMPRESA
+   789→        );
+   790→        _html = findReplaceString(
+   791→            _html,
+   792→            "################NOMBREDELFIRMANTE################",
+   793→            NOMBREDELFIRMANTE
+   794→        );
+   795→        _html = findReplaceString(
+   796→            _html,
+   797→            "################EMPRESASOLICITANTE################",
+   798→            EMPRESASOLICITANTE
+   799→        );
+   800→        _html = findReplaceString(
+   801→            _html,
+   802→            "################CADUCAFECHA################",
+   803→            CADUCAFECHA
+   804→        );
+   805→        _html = findReplaceString(
+   806→            _html,
+   807→            "################CADUCAHORA################",
+   808→            CADUCAHORA
+   809→        );
+   810→        _html = findReplaceString(
+   811→            _html,
+   812→            "################CORREO_EMPRESA################",
+   813→            CORREO_EMPRESA
+   814→        );
+   815→
+   816→
+   817→
+   818→      /*   _html = findReplaceString(
+   819→            _html,
+   820→            "################LISTADOCUMENTOS################",
+   821→            template
+   822→        );
+   823→ */
+   824→
+   825→        try {
+   826→            let transporter = nodemailer.createTransport({
+   827→                host: hostmail,
+   828→                port: portmail,
+   829→                secure: false,
+   830→                auth: {
+   831→                    user: usermail, // generated ethereal user
+   832→                    pass: passmail, // generated ethereal password
+   833→                },
+   834→            });
+   835→
+   836→            const mailOptions = {
+   837→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+   838→                to: email, // list of receivers
+   839→                subject: _s, // Subject line
+   840→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+   841→            };
+   842→
+   843→            transporter.sendMail(mailOptions, function (err, info) {
+   844→                if (err) console.log(err);
+   845→                else console.log(info);
+   846→            });
+   847→        } catch (e) {
+   848→            console.log(e);
+   849→        }
+   850→    } catch (e) {
+   851→        console.log(e);
+   852→    }
+   853→}
+   854→
+   855→async function sendSignedDocumentsNotification(
+   856→    emailTo,
+   857→    NOMBREDELFIRMANTE,
+   858→    LOGOEMPRESA,
+   859→    EMPRESASOLICITANTE,
+   860→    TOKEN,
+   861→    CADUCAFECHA,
+   862→    CADUCAHORA,
+   863→    URL,
+   864→    CORREO_EMPRESA,
+   865→    GRUPO_DOCUMENTOS,
+   866→    userId, 
+   867→    requestId,
+   868→    companyId = null
+   869→) {
+   870→    try {
+   871→        var n = NOMBREDELFIRMANTE;
+   872→        var lang = "es";
+   873→        var email = emailTo;
+   874→
+   875→        var _body = "";
+   876→
+   877→        var _s = "";
+   878→
+   879→        if (lang == "es") {
+   880→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+   881→            _s = "Documentos firmados";
+   882→        } else {
+   883→            _body = "Welcome to Quality Sign!!!!<br><br>";
+   884→            _s = "Welcome " + n + " to Quality Sign";
+   885→        }
+   886→
+   887→        var path = "./templates/plantilla_visualizacion_firmas.html";
+   888→
+   889→        var _html = await readFile(path);
+   890→
+   891→        _html = findReplaceString(
+   892→            _html,
+   893→            "################LOGOEMPRESA################",
+   894→            LOGOEMPRESA
+   895→        );
+   896→        
+   897→        _html = findReplaceString(
+   898→            _html,
+   899→            "################NOMBREDELFIRMANTE################",
+   900→            NOMBREDELFIRMANTE
+   901→        );
+   902→       
+   903→        _html = findReplaceString(
+   904→            _html,
+   905→            "################EMPRESASOLICITANTE################",
+   906→            EMPRESASOLICITANTE
+   907→        );
+   908→        _html = findReplaceString(
+   909→            _html,
+   910→            "################TOKEN################",
+   911→            TOKEN
+   912→        );
+   913→        _html = findReplaceString(
+   914→            _html,
+   915→            "################CADUCAFECHA################",
+   916→            CADUCAFECHA
+   917→        );
+   918→        _html = findReplaceString(
+   919→            _html,
+   920→            "################CADUCAHORA################",
+   921→            CADUCAHORA
+   922→        );
+   923→        _html = findReplaceString(
+   924→            _html,
+   925→            "################GRUPO_DOCUMENTOS################",
+   926→            GRUPO_DOCUMENTOS
+   927→        );
+   928→        _html = findReplaceString(
+   929→            _html,
+   930→            "################CORREO_EMPRESA################",
+   931→            CORREO_EMPRESA
+   932→        );
+   933→
+   934→        _html = findReplaceString(
+   935→            _html,
+   936→            "################URL################",
+   937→            URL
+   938→        );
+   939→
+   940→
+   941→        try {
+   942→
+   943→       /*      const headers = {}
+   944→
+   945→            if (companyId in [23, 24, 25]) {
+   946→
+   947→                headers = {
+   948→                    'X-SES-CONFIGURATION-SET': 'seguimiento-entregas',
+   949→                    'X-Request-ID': requestId,
+   950→                    'X-User-ID': userId,
+   951→                    'X-TYPE': "Entrega de documentos"
+   952→                }
+   953→            } */
+   954→
+   955→            const headers = {
+   956→                'X-SES-CONFIGURATION-SET': 'seguimiento-entregas',
+   957→                'X-Request-ID': requestId,
+   958→                'X-User-ID': userId,
+   959→                'X-TYPE': "Entrega de documentos"
+   960→            }
+   961→
+   962→            let transporter = nodemailer.createTransport({
+   963→                host: hostmail,
+   964→                port: portmail,
+   965→                secure: false,
+   966→                auth: {
+   967→                    user: usermail, 
+   968→                    pass: passmail, 
+   969→                },
+   970→            });
+   971→            
+   972→
+   973→            const mailOptions = {
+   974→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+   975→                to: email, // list of receivers
+   976→                subject: _s, // Subject line
+   977→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+   978→                headers: headers,
+   979→              
+   980→            };
+   981→           
+   982→            transporter.sendMail(mailOptions, function (err, info) {
+   983→                if (err) {
+   984→                    console.log(err);
+   985→                } 
+   986→                else {
+   987→                    console.log(info);
+   988→
+   989→                }
+   990→                
+   991→            });
+   992→            
+   993→
+   994→
+   995→        } catch (e) {
+   996→            console.log(e);
+   997→        }
+   998→    } catch (e) {
+   999→        console.log(e);
+  1000→    }
+  1001→}
+  1002→
+  1003→async function sendSecondFactor(
+  1004→    id,
+  1005→    emailTo,
+  1006→    CODE,
+  1007→    
+  1008→) {
+  1009→    try {
+  1010→        var lang = "es";
+  1011→        var email = emailTo;
+  1012→
+  1013→        var _body = "";
+  1014→
+  1015→        var _s = "";
+  1016→
+  1017→        if (lang == "es") {
+  1018→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+  1019→            _s = "Solicitud de Segundo Factor";
+  1020→        } 
+  1021→
+  1022→        var path = "./templates/second_factor.html";
+  1023→
+  1024→        var _html = await readFile(path);
+  1025→
+  1026→        _html = findReplaceString(
+  1027→            _html,
+  1028→            "################LOGOEMPRESA################",
+  1029→            "https://quality-sign.s3.amazonaws.com/companies/logos/" + id + ".png"
+  1030→        );
+  1031→        _html = findReplaceString(
+  1032→            _html,
+  1033→            "################CODE################",
+  1034→            CODE
+  1035→        );
+  1036→
+  1037→        try {
+  1038→            let transporter = nodemailer.createTransport({
+  1039→                host: hostmail,
+  1040→                port: portmail,
+  1041→                secure: false,
+  1042→                auth: {
+  1043→                    user: usermail, // generated ethereal user
+  1044→                    pass: passmail, // generated ethereal password
+  1045→                },
+  1046→            });
+  1047→
+  1048→            const mailOptions = {
+  1049→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  1050→                to: email, // list of receivers
+  1051→                subject: _s, // Subject line
+  1052→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  1053→            };
+  1054→         
+  1055→           
+  1056→            transporter.sendMail(mailOptions, function (err, info) {
+  1057→
+  1058→                if (err) console.log(err);
+  1059→                else console.log(info);
+  1060→            });
+  1061→               
+  1062→
+  1063→        } catch (e) {
+  1064→            console.log(e)
+  1065→
+  1066→        }
+  1067→    } catch (e) {
+  1068→        console.log(e);
+  1069→    }
+  1070→}
+  1071→
+  1072→async function sendCode(method, emailTo, phone, CODE, companyId) {
+  1073→    if (method === 1) {
+  1074→        try {
+  1075→            const lang = "es";
+  1076→            const email = emailTo;
+  1077→            let _s = "";
+  1078→
+  1079→            if (lang === "es") {
+  1080→                _s = "Solicitud de código de verificación";
+  1081→            }
+  1082→
+  1083→            const path = "./templates/validation_code.html";
+  1084→            
+  1085→            let _html = await readFile(path);
+  1086→            _html = _html.replace("################LOGOEMPRESA################", `https://quality-sign.s3.amazonaws.com/companies/logos/${companyId}.png`);
+  1087→            _html = _html.replace("################CODE################", CODE);
+  1088→
+  1089→            let transporter = nodemailer.createTransport({
+  1090→                host: hostmail,
+  1091→                port: portmail,
+  1092→                secure: false,
+  1093→                auth: {
+  1094→                    user: usermail, 
+  1095→                    pass: passmail, 
+  1096→                },
+  1097→            });
+  1098→
+  1099→            const mailOptions = {
+  1100→                from: "Quality Sign <no-responder@quality-sign.co>",
+  1101→                to: email,
+  1102→                subject: _s,
+  1103→                html: _html,
+  1104→            };
+  1105→
+  1106→            transporter.sendMail(mailOptions, function (err, info) {
+  1107→                if (err) console.log(err);
+  1108→                else console.log(info);
+  1109→            });
+  1110→
+  1111→        } catch (e) {
+  1112→            console.log(e);
+  1113→        }
+  1114→
+  1115→    } else if (method === 2) {
+  1116→
+  1117→        console.log("sendCodexddd");
+  1118→
+  1119→        await client.messages.create({
+  1120→            body: `Su código de verificación para Quality Sign es: ${CODE}`,
+  1121→            from: process.env.TWILIO_PHONE_NUMBER,
+  1122→            to: `+57${phone}`
+  1123→        });
+  1124→    }
+  1125→};
+  1126→  
+  1127→async function sendCredentials(
+  1128→    emailTo,
+  1129→    CODE,
+  1130→    logo
+  1131→    
+  1132→) {
+  1133→    try {
+  1134→        var lang = "es";
+  1135→        var email = emailTo;
+  1136→
+  1137→        var _body = "";
+  1138→
+  1139→        var _s = "";
+  1140→
+  1141→        if (lang == "es") {
+  1142→            _body = "Bienvenido a Quality Sign!!!!<br><br>";
+  1143→            _s = "Credenciales de acceso en Quality Sign";
+  1144→        } 
+  1145→
+  1146→        var path = "./templates/credentials_user.html";
+  1147→
+  1148→        var _html = await readFile(path);
+  1149→
+  1150→
+  1151→
+  1152→        _html = findReplaceString(
+  1153→            _html,
+  1154→            "################PASSWORD################",
+  1155→            CODE
+  1156→        );
+  1157→
+  1158→        _html = findReplaceString(
+  1159→            _html,
+  1160→            "################EMAIL################",
+  1161→            emailTo
+  1162→        );
+  1163→
+  1164→        try {
+  1165→            let transporter = nodemailer.createTransport({
+  1166→                host: hostmail,
+  1167→                port: portmail,
+  1168→                secure: false,
+  1169→                auth: {
+  1170→                    user: usermail, // generated ethereal user
+  1171→                    pass: passmail, // generated ethereal password
+  1172→                },
+  1173→            });
+  1174→
+  1175→            const mailOptions = {
+  1176→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  1177→                to: email, // list of receivers
+  1178→                subject: _s, // Subject line
+  1179→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  1180→            };
+  1181→         
+  1182→           
+  1183→            transporter.sendMail(mailOptions, function (err, info) {
+  1184→
+  1185→                if (err) console.log(err);
+  1186→                else console.log(info);
+  1187→            });
+  1188→               
+  1189→
+  1190→        } catch (e) {
+  1191→            console.log(e)
+  1192→
+  1193→        }
+  1194→    } catch (e) {
+  1195→        console.log(e);
+  1196→    }
+  1197→}
+  1198→
+  1199→async function sendNotificationAttemptOpenDocument(
+  1200→    emailTo,
+  1201→    REQUEST_ID,
+  1202→    DOCUMENT_NAME,
+  1203→    USER_NAME,
+  1204→    COMPANY_NAME,
+  1205→    DATE,
+  1206→    TIME
+  1207→
+  1208→) {
+  1209→    try {
+  1210→        var email = emailTo;
+  1211→
+  1212→      
+  1213→         var _s = "Intento de apertura de documento";
+  1214→      
+  1215→
+  1216→        var path = "./templates/notificacion_intento_apertura.html";
+  1217→
+  1218→        var _html = await readFile(path);
+  1219→
+  1220→        _html = findReplaceString(
+  1221→            _html,
+  1222→            "################REQUEST_ID################",
+  1223→            REQUEST_ID
+  1224→        );
+  1225→
+  1226→        _html = findReplaceString(
+  1227→            _html,
+  1228→            "################DOCUMENT_NAME################",
+  1229→            DOCUMENT_NAME
+  1230→        );
+  1231→
+  1232→        _html = findReplaceString(
+  1233→            _html,
+  1234→            "################USER_NAME################",
+  1235→            USER_NAME
+  1236→        );
+  1237→
+  1238→        _html = findReplaceString(
+  1239→            _html,
+  1240→            "################COMPANY_NAME################",
+  1241→            COMPANY_NAME
+  1242→        );
+  1243→
+  1244→        _html = findReplaceString(
+  1245→            _html,
+  1246→            "################DATE################",
+  1247→            DATE
+  1248→        );
+  1249→
+  1250→        _html = findReplaceString(
+  1251→            _html,
+  1252→            "################TIME################",
+  1253→            TIME
+  1254→        );
+  1255→
+  1256→        try {
+  1257→            let transporter = nodemailer.createTransport({
+  1258→                host: hostmail,
+  1259→                port: portmail,
+  1260→                secure: false,
+  1261→                auth: {
+  1262→                    user: usermail, // generated ethereal user
+  1263→                    pass: passmail, // generated ethereal password
+  1264→                },
+  1265→            });
+  1266→
+  1267→            const mailOptions = {
+  1268→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  1269→                to: email, // list of receivers
+  1270→                subject: _s, // Subject line
+  1271→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  1272→            };
+  1273→         
+  1274→           
+  1275→            transporter.sendMail(mailOptions, function (err, info) {
+  1276→
+  1277→                if (err) console.log(err);
+  1278→                else console.log(info);
+  1279→            });
+  1280→               
+  1281→
+  1282→        } catch (e) {
+  1283→            console.log(e)
+  1284→
+  1285→        }
+  1286→    } catch (e) {
+  1287→        console.log(e);
+  1288→    }
+  1289→}
+  1290→
+  1291→async function sendNotificationSupport(
+  1292→    emailTo,
+  1293→    REQUEST_ID,
+  1294→    USER_NAME,
+  1295→    COMPANY_AVATAR,
+  1296→    STATUS,
+  1297→    PHONE,
+  1298→    REQUEST
+  1299→
+  1300→) {
+  1301→    try {
+  1302→        var email = emailTo;
+  1303→      
+  1304→        var _s = "Solicitud #"+REQUEST_ID+" de soporte";
+  1305→      
+  1306→
+  1307→        var path = "./templates/support_notification.html";
+  1308→
+  1309→        var _html = await readFile(path);
+  1310→
+  1311→        _html = findReplaceString(
+  1312→            _html,
+  1313→            "################REQUEST_ID################",
+  1314→            REQUEST_ID
+  1315→        );
+  1316→
+  1317→        _html = findReplaceString(
+  1318→            _html,
+  1319→            "################REQUEST################",
+  1320→            REQUEST
+  1321→        );
+  1322→
+  1323→        _html = findReplaceString(
+  1324→            _html,
+  1325→            "################COMPANY_AVATAR################",
+  1326→            COMPANY_AVATAR
+  1327→        );
+  1328→
+  1329→        _html = findReplaceString(
+  1330→            _html,
+  1331→            "################STATUS################",
+  1332→            STATUS
+  1333→        );
+  1334→
+  1335→        _html = findReplaceString(
+  1336→            _html,
+  1337→            "################PHONE################",
+  1338→            PHONE ? PHONE : "No disponible"
+  1339→        );
+  1340→
+  1341→        _html = findReplaceString(
+  1342→            _html,
+  1343→            "################USER_NAME################",
+  1344→            USER_NAME
+  1345→        );
+  1346→
+  1347→        _html = findReplaceString(
+  1348→            _html,
+  1349→            "################EMAIL################",
+  1350→            emailTo
+  1351→        );
+  1352→
+  1353→
+  1354→        try {
+  1355→            let transporter = nodemailer.createTransport({
+  1356→                host: hostmail,
+  1357→                port: portmail,
+  1358→                secure: false,
+  1359→                auth: {
+  1360→                    user: usermail, // generated ethereal user
+  1361→                    pass: passmail, // generated ethereal password
+  1362→                },
+  1363→            });
+  1364→
+  1365→            const mailOptions = {
+  1366→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  1367→                to: email, // list of receivers
+  1368→                subject: _s, // Subject line
+  1369→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  1370→            };
+  1371→         
+  1372→        
+  1373→            transporter.sendMail(mailOptions, function (err, info) {
+  1374→
+  1375→                if (err) console.log(err);
+  1376→                else console.log(info);
+  1377→            });
+  1378→               
+  1379→
+  1380→        } catch (e) {
+  1381→            console.log(e)
+  1382→
+  1383→        }
+  1384→    } catch (e) {
+  1385→        console.log(e);
+  1386→    }
+  1387→}
+  1388→
+  1389→async function sendNotificationUpdateSupport(
+  1390→    emailTo,
+  1391→    REQUEST_ID,
+  1392→    USER_NAME,
+  1393→    COMPANY_AVATAR,
+  1394→    STATUS,
+  1395→    PHONE,
+  1396→    REQUEST,
+  1397→    COMMENTS
+  1398→
+  1399→) {
+  1400→    try {
+  1401→        var email = emailTo;
+  1402→      
+  1403→        var _s = "Solicitud #"+REQUEST_ID+" de soporte";
+  1404→      
+  1405→
+  1406→        var path = "./templates/support_update_notification.html";
+  1407→
+  1408→        var _html = await readFile(path);
+  1409→
+  1410→        _html = findReplaceString(
+  1411→            _html,
+  1412→            "################REQUEST_ID################",
+  1413→            REQUEST_ID
+  1414→        );
+  1415→
+  1416→        _html = findReplaceString(
+  1417→            _html,
+  1418→            "################REQUEST################",
+  1419→            REQUEST
+  1420→        );
+  1421→
+  1422→        _html = findReplaceString(
+  1423→            _html,
+  1424→            "################COMPANY_AVATAR################",
+  1425→            COMPANY_AVATAR
+  1426→        );
+  1427→
+  1428→        _html = findReplaceString(
+  1429→            _html,
+  1430→            "################STATUS################",
+  1431→            STATUS
+  1432→        );
+  1433→
+  1434→        _html = findReplaceString(
+  1435→            _html,
+  1436→            "################PHONE################",
+  1437→            PHONE ? PHONE : "No disponible"
+  1438→        );
+  1439→
+  1440→        _html = findReplaceString(
+  1441→            _html,
+  1442→            "################USER_NAME################",
+  1443→            USER_NAME
+  1444→        );
+  1445→
+  1446→        _html = findReplaceString(
+  1447→            _html,
+  1448→            "################EMAIL################",
+  1449→            emailTo
+  1450→        );
+  1451→
+  1452→        _html = findReplaceString(_html, "################COMMENTS################", COMMENTS);
+  1453→
+  1454→
+  1455→        try {
+  1456→            let transporter = nodemailer.createTransport({
+  1457→                host: hostmail,
+  1458→                port: portmail,
+  1459→                secure: false,
+  1460→                auth: {
+  1461→                    user: usermail, // generated ethereal user
+  1462→                    pass: passmail, // generated ethereal password
+  1463→                },
+  1464→            });
+  1465→
+  1466→            const mailOptions = {
+  1467→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  1468→                to: email, // list of receivers
+  1469→                subject: _s, // Subject line
+  1470→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  1471→            };
+  1472→         
+  1473→        
+  1474→            transporter.sendMail(mailOptions, function (err, info) {
+  1475→
+  1476→                if (err) console.log(err);
+  1477→                else console.log(info);
+  1478→            });
+  1479→               
+  1480→
+  1481→        } catch (e) {
+  1482→            console.log(e)
+  1483→
+  1484→        }
+  1485→    } catch (e) {
+  1486→        console.log(e);
+  1487→    }
+  1488→}
+  1489→
+  1490→async function sendNotificacionPrevencimiento(
+  1491→    EMPRESA,
+  1492→    MESSAGE,
+  1493→    package_type
+  1494→  
+  1495→) {
+  1496→    try {
+  1497→        var email = "no-responder@quality-sign.co";
+  1498→
+  1499→        var _s = `Notificación de prevencimiento de ${package_type}`;
+  1500→      
+  1501→        var path = "./templates/notificacion_prevencimiento.html";
+  1502→    
+  1503→        var html = await readFile(path);
+  1504→    
+  1505→        html = findReplaceString(
+  1506→            html,
+  1507→            "################EMPRESA################",
+  1508→            EMPRESA
+  1509→        );
+  1510→    
+  1511→        html = findReplaceString(
+  1512→            html,
+  1513→            "################MESSAGE################",
+  1514→            MESSAGE
+  1515→        );
+  1516→
+  1517→        try {
+  1518→            let transporter = nodemailer.createTransport({
+  1519→                host: hostmail,
+  1520→                port: portmail,
+  1521→                secure: false,
+  1522→                auth: {
+  1523→                    user: usermail, 
+  1524→                    pass: passmail, 
+  1525→                },
+  1526→            });
+  1527→
+  1528→            const mailOptions = {
+  1529→                from: "Quality Sign <no-responder@quality-sign.co>", 
+  1530→                to: email, 
+  1531→                subject: _s, 
+  1532→                html: html, 
+  1533→            };
+  1534→         
+  1535→            transporter.sendMail(mailOptions, function (err, info) {
+  1536→
+  1537→                if (err) console.log(err);
+  1538→                else console.log(info);
+  1539→            });
+  1540→
+  1541→        } catch (e) {
+  1542→            console.log(e)
+  1543→
+  1544→        }
+  1545→    } catch (e) {
+  1546→        console.log(e);
+  1547→    }
+  1548→}
+  1549→
+  1550→async function sendNotificacionVencimiento(
+  1551→    EMPRESA,
+  1552→    MESSAGE,
+  1553→    package_type
+  1554→  
+  1555→) {
+  1556→    try {
+  1557→        var email = "no-responder@quality-sign.co";
+  1558→
+  1559→        var _s = `Notificación de vencimiento de ${package_type}`;
+  1560→
+  1561→        var path = "./templates/notificacion_vencimiento.html";
+  1562→    
+  1563→        var html = await readFile(path);
+  1564→    
+  1565→        html = findReplaceString(
+  1566→            html,
+  1567→            "################EMPRESA################",
+  1568→            EMPRESA
+  1569→        );
+  1570→    
+  1571→        html = findReplaceString(
+  1572→            html,
+  1573→            "################MESSAGE################",
+  1574→            MESSAGE
+  1575→        );
+  1576→
+  1577→        try {
+  1578→            let transporter = nodemailer.createTransport({
+  1579→                host: hostmail,
+  1580→                port: portmail,
+  1581→                secure: false,
+  1582→                auth: {
+  1583→                    user: usermail, 
+  1584→                    pass: passmail, 
+  1585→                },
+  1586→            });
+  1587→
+  1588→            const mailOptions = {
+  1589→                from: "Quality Sign <no-responder@quality-sign.co>", 
+  1590→                to: email, 
+  1591→                subject: _s, 
+  1592→                html: html, 
+  1593→            };
+  1594→         
+  1595→            transporter.sendMail(mailOptions, function (err, info) {
+  1596→
+  1597→                if (err) console.log(err);
+  1598→                else console.log(info);
+  1599→            });
+  1600→
+  1601→        } catch (e) {
+  1602→            console.log(e)
+  1603→
+  1604→        }
+  1605→    } catch (e) {
+  1606→        console.log(e);
+  1607→    }
+  1608→}
+  1609→
+  1610→async function sendGroupEmails(emails, request_id, signedAt, groupName, companyName,  isMultiplePdf = false, pdfBuffers  = null, documentHashes = null) {
+  1611→    try {
+  1612→        let transporter = nodemailer.createTransport({
+  1613→            host: hostmail,
+  1614→            port: portmail,
+  1615→            secure: false,
+  1616→            auth: {
+  1617→                user: usermail,
+  1618→                pass: passmail,
+  1619→            },
+  1620→        });
+  1621→
+  1622→        let zipPath = null;
+  1623→
+  1624→        let finalPdfBuffers = [];
+  1625→
+  1626→        if (!isMultiplePdf) {
+  1627→            const documents = await fetchDocuments(request_id);
+  1628→            zipPath = await generatePDFsAndZip(documents, signedAt, request_id);
+  1629→        } else {
+  1630→            for (let i = 0; i < pdfBuffers.length; i++) {
+  1631→                const pdfBuffer = pdfBuffers[i].buffer;
+  1632→                const document_hash = documentHashes[i]?.hash || "SIN_HASH";
+  1633→
+  1634→                const pdfDoc = await PDFDocument.load(pdfBuffer);
+  1635→                const numPages = pdfDoc.getPages().length;
+  1636→                const lastPage = pdfDoc.getPages()[numPages - 1];
+  1637→
+  1638→                const footerText = `ID: ${document_hash}; Completado el: ${moment.utc(signedAt).tz('America/Bogota').format('YYYY-MM-DD HH:mm:ss')}`;
+  1639→                
+  1640→                const qrImgValidation = await qr.toDataURL(process.env.URL_CERTICATE_VALIDATION + "?id=" + request_id);
+  1641→                const qrImage = await pdfDoc.embedPng(Buffer.from(qrImgValidation.split(",")[1], "base64"));
+  1642→
+  1643→                pdfDoc.getPages().forEach((page, pageIndex) => {
+  1644→                    const pageQrArea = {
+  1645→                        x: page.getWidth() - 80,
+  1646→                        y: 20,
+  1647→                        width: 60,
+  1648→                        height: 60
+  1649→                    };
+  1650→
+  1651→                    if (pageIndex === numPages - 1) {
+  1652→                        page.drawImage(qrImage, {
+  1653→                            x: pageQrArea.x - 40,
+  1654→                            y: pageQrArea.y + 40,
+  1655→                            width: pageQrArea.width,
+  1656→                            height: pageQrArea.height,
+  1657→                        });
+  1658→
+  1659→                        page.drawText('Validación certificado', {
+  1660→                            x: pageQrArea.x - 60,
+  1661→                            y: pageQrArea.y + 30,
+  1662→                            size: 9,
+  1663→                            color: rgb(0, 0, 0),
+  1664→                        });
+  1665→                    }
+  1666→
+  1667→                    page.drawText(footerText, {
+  1668→                        x: 20,
+  1669→                        y: 10,
+  1670→                        size: 9,
+  1671→                        color: rgb(0, 0, 0),
+  1672→                    });
+  1673→                });
+  1674→
+  1675→                const finalPdfBuffer = Buffer.from(await pdfDoc.save());
+  1676→                finalPdfBuffers.push({ name: pdfBuffers[i].name, buffer: finalPdfBuffer });
+  1677→            }
+  1678→        }
+  1679→
+  1680→        await Promise.all(
+  1681→            emails.map(async (email) => {
+  1682→                await sendEmailWithAttachment(
+  1683→                    transporter,
+  1684→                    email,
+  1685→                    isMultiplePdf ? finalPdfBuffers : zipPath,
+  1686→                    groupName,
+  1687→                    companyName,
+  1688→                    isMultiplePdf
+  1689→                );
+  1690→            })
+  1691→        );
+  1692→    
+  1693→    } catch (e) {
+  1694→        console.error("Error en el envío de correos grupales:", e);
+  1695→        throw e;
+  1696→    }
+  1697→}
+  1698→
+  1699→async function fetchDocuments(request_id) {
+  1700→    return await db.document_packages_signers_details_values.findMany({
+  1701→        select: {
+  1702→            id: true,
+  1703→            name: true,
+  1704→            s3_key: true,
+  1705→            document_hash: true,
+  1706→            document_packages_details: {
+  1707→                select: {
+  1708→                    template: {
+  1709→                        select: {
+  1710→                            paper_size: true,
+  1711→                            custom_width: true,
+  1712→                            custom_height: true,
+  1713→                            header_content: true,
+  1714→                            footer_content: true,
+  1715→                        },
+  1716→                    },
+  1717→                },
+  1718→            },
+  1719→        },
+  1720→        where: {
+  1721→            document_package_signer_id: parseInt(request_id)
+  1722→        },
+  1723→    });
+  1724→};
+  1725→
+  1726→async function generatePDFsAndZip(documents, signedAt, request_id) {
+  1727→    const zipPath = `/tmp/pdfs_${request_id}_${Date.now()}.zip`;
+  1728→    const archive = archiver('zip', { zlib: { level: 9 } });
+  1729→    const output = fs.createWriteStream(zipPath);
+  1730→    archive.pipe(output);
+  1731→    const private_key = fs.readFileSync("./my_key.key", "utf-8");
+  1732→    const limit = pLimit(2);
+  1733→    
+  1734→    const tasks = documents.map(doc =>
+  1735→        limit(async () => {
+  1736→            try {
+  1737→                const htmlContent = await fetchDocumentContent(private_key, doc.s3_key);
+  1738→                const pdfBuffer = await generatePDF(htmlContent, doc, signedAt, request_id);
+  1739→
+  1740→                if (pdfBuffer && pdfBuffer.length > 0) {
+  1741→                    archive.append(pdfBuffer, { name: `${doc.name}.pdf` });
+  1742→                }
+  1743→            } catch (err) {
+  1744→                console.error("Error generando PDF para zippear:", err);
+  1745→            }
+  1746→        })
+  1747→    );
+  1748→
+  1749→    await Promise.all(tasks);
+  1750→
+  1751→    await new Promise((resolve, reject) => {
+  1752→        output.on('close', resolve);
+  1753→        archive.on('error', reject);
+  1754→        archive.finalize();
+  1755→    });
+  1756→    return zipPath;
+  1757→}
+  1758→
+  1759→async function fetchDocumentContent(privateKey, key) {
+  1760→    const s3Params = {
+  1761→        Bucket: process.env.S3_BUCKET,
+  1762→        Key: key,
+  1763→    };
+  1764→
+  1765→    const data = await s3Client.send(new GetObjectCommand(s3Params));
+  1766→    const rawBytes = await data.Body.transformToByteArray();
+  1767→    const rawBuffer = Buffer.from(rawBytes);
+  1768→
+  1769→    if (rawBuffer.slice(0, 5).toString('ascii') === '%PDF-') {
+  1770→        return rawBuffer;
+  1771→    }
+  1772→
+  1773→    try {
+  1774→        const content = rawBuffer.toString('utf-8');
+  1775→        const decoded = jwt_.verify(content, privateKey, { algorithms: ["RS512"] });
+  1776→
+  1777→        if (decoded.pdf) {
+  1778→            const pdfBytes = Buffer.from(decoded.pdf, 'base64');
+  1779→            if (pdfBytes.slice(0, 5).toString('ascii') === '%PDF-') {
+  1780→                return pdfBytes;
+  1781→            }
+  1782→            return decoded.pdf; 
+  1783→        }
+  1784→        return decoded;
+  1785→    } catch (error) {
+  1786→        return rawBuffer;
+  1787→    }
+  1788→};
+  1789→
+  1790→async function generatePDF(content, document, signedAt, request_id) {
+  1791→  const page = await getPage();
+  1792→    try {
+  1793→        let pdfDoc;
+  1794→
+  1795→        const isAlreadyPdf = Buffer.isBuffer(content) ||
+  1796→            (typeof content === 'string' && content.startsWith('%PDF-'));
+  1797→
+  1798→        if (isAlreadyPdf) {
+  1799→            pdfDoc = await PDFDocument.load(content);
+  1800→        } else {
+  1801→            await page.setContent(content);
+  1802→            
+  1803→            const options = {
+  1804→                margin: { top: '22mm', right: '19mm', bottom: '22mm', left: '19mm' },
+  1805→                displayHeaderFooter: true,
+  1806→                printBackground: true
+  1807→            };
+  1808→
+  1809→            const width = document.document_packages_details?.template.custom_width;
+  1810→            const height = document.document_packages_details?.template.custom_height;
+  1811→            if (width && height) {
+  1812→                options.width = width + 'cm';
+  1813→                options.height = height + 'cm';
+  1814→            } else {
+  1815→                options.format = document.document_packages_details?.template.paper_size || 'Letter';
+  1816→            }
+  1817→
+  1818→            const header = document.document_packages_details?.template.header_content ? JSON.parse(document.document_packages_details?.template.header_content) : null;
+  1819→            const footer = document.document_packages_details?.template.footer_content ? JSON.parse(document.document_packages_details?.template.footer_content) : null;
+  1820→            
+  1821→            const documentInfo = {
+  1822→                hash: document.document_hash,
+  1823→                completionDate: document.document_hash ? signedAt : null,
+  1824→            };
+  1825→
+  1826→            options.headerTemplate = generateHeaderTemplate(header);
+  1827→            options.footerTemplate = generateFooterTemplate(footer, documentInfo);
+  1828→
+  1829→            const pdfBuffer = await page.pdf(options);
+  1830→            pdfDoc = await PDFDocument.load(pdfBuffer);
+  1831→        }
+  1832→
+  1833→        const pages = pdfDoc.getPages();
+  1834→        const lastPage = pages[pages.length - 1];
+  1835→        const { width, height } = lastPage.getSize();
+  1836→
+  1837→        if (isAlreadyPdf && document.document_hash) {
+  1838→            const footerText = `ID: ${document.document_hash}; Completado el: ${moment.utc(signedAt).tz('America/Bogota').format('YYYY-MM-DD HH:mm:ss')}`;
+  1839→            const STANDARD_WIDTH = 612;
+  1840→            const BASE_FONT_SIZE = 8;
+  1841→            pages.forEach(page => {
+  1842→                const pageWidth = page.getWidth();
+  1843→                const fontSize = pageWidth > STANDARD_WIDTH
+  1844→                    ? Math.round(BASE_FONT_SIZE * (pageWidth / STANDARD_WIDTH))
+  1845→                    : BASE_FONT_SIZE;
+  1846→                page.drawText(footerText, {
+  1847→                    x: 50,
+  1848→                    y: 20,
+  1849→                    size: fontSize,
+  1850→                    color: rgb(0.4, 0.4, 0.4),
+  1851→                });
+  1852→            });
+  1853→        }
+  1854→
+  1855→        const qrArea = { x: width - 80, y: 50, width: 60, height: 60 };
+  1856→        const qrImgValidation = await qr.toDataURL(`${process.env.URL_CERTICATE_VALIDATION}?id=${request_id}`);
+  1857→        const qrImage = await pdfDoc.embedPng(Buffer.from(qrImgValidation.split(",")[1], "base64"));
+  1858→
+  1859→        lastPage.drawImage(qrImage, {
+  1860→            x: qrArea.x,
+  1861→            y: qrArea.y,
+  1862→            width: qrArea.width,
+  1863→            height: qrArea.height
+  1864→        });
+  1865→
+  1866→        lastPage.drawText('Validación certificado', {
+  1867→            x: qrArea.x - 15,
+  1868→            y: qrArea.y - 15,
+  1869→            size: 8,
+  1870→            color: rgb(0, 0, 0),
+  1871→        });
+  1872→
+  1873→        return Buffer.from(await pdfDoc.save());
+  1874→
+  1875→    } catch (error) {
+  1876→        console.error("Error procesando PDF:", error);
+  1877→        throw error;
+  1878→    } finally {
+  1879→        await releasePage(page);
+  1880→    }
+  1881→};
+  1882→
+  1883→async function sendEmailWithAttachment(transporter, email, filePathsOrBuffers, groupName, companyName, isMultiplePdf)  {
+  1884→    var path = "./templates/document_signed_recipients.html";
+  1885→
+  1886→    var _html = await readFile(path);
+  1887→
+  1888→    _html = findReplaceString(
+  1889→        _html,
+  1890→        "################GRUPO_DOCUMENTOS################",
+  1891→        groupName
+  1892→    );
+  1893→    
+  1894→    _html = findReplaceString(
+  1895→        _html,
+  1896→        "################CORREO_EMPRESA################",
+  1897→        companyName
+  1898→    );
+  1899→    const uniqueId = Date.now();
+  1900→
+  1901→    let zipBuffer;
+  1902→    if (isMultiplePdf) {
+  1903→        zipBuffer = await new Promise((resolve, reject) => {
+  1904→            const archive = archiver('zip', { zlib: { level: 9 } });
+  1905→            const chunks = [];
+  1906→            archive.on('data', chunk => chunks.push(chunk));
+  1907→            archive.on('end', () => resolve(Buffer.concat(chunks)));
+  1908→            archive.on('error', reject);
+  1909→            filePathsOrBuffers.forEach(pdf => {
+  1910→                const name = (pdf.name ? pdf.name.replace(/\.pdf$/, '') : 'documento') + '.pdf';
+  1911→                const buf = Buffer.isBuffer(pdf.buffer) ? pdf.buffer : Buffer.from(pdf.buffer);
+  1912→                archive.append(buf, { name });
+  1913→            });
+  1914→            archive.finalize();
+  1915→        });
+  1916→    }
+  1917→
+  1918→    const attachments = isMultiplePdf
+  1919→        ? [{ filename: `documentos_firmados_${uniqueId}.zip`, content: zipBuffer, contentType: 'application/zip' }]
+  1920→        : [{ filename: `documentos_firmados_${uniqueId}.zip`, path: filePathsOrBuffers }];
+  1921→    const mailOptions = {
+  1922→        from: "Quality Sign <no-responder@quality-sign.co>",
+  1923→        to: email,
+  1924→        subject: "Documentos firmados",
+  1925→        html: _html,
+  1926→        attachments: attachments,
+  1927→    };
+  1928→
+  1929→    return transporter.sendMail(mailOptions);
+  1930→};
+  1931→
+  1932→let storageCache = {};
+  1933→
+  1934→async function getStorageUsed(company_id) {
+  1935→    const companyIds = await getEffectiveCompanyIds(company_id);
+  1936→
+  1937→
+  1938→    const cacheKey = companyIds.sort().join("-");
+  1939→
+  1940→    if (storageCache[cacheKey] && storageCache[cacheKey].timestamp > Date.now() - 300000) {
+  1941→        return storageCache[cacheKey].storage;
+  1942→    }
+  1943→
+  1944→    let total = 0;
+  1945→    for (const id of companyIds) {
+  1946→        const used = await calculateStorageUsed(id);
+  1947→
+  1948→        total += used;
+  1949→    }
+  1950→
+  1951→    storageCache[cacheKey] = {
+  1952→        storage: total,
+  1953→        timestamp: Date.now()
+  1954→    };
+  1955→
+  1956→    return total;
+  1957→}
+  1958→
+  1959→async function getEffectiveCompanyIds(company_id) {
+  1960→    const company = await db.companies.findFirst({
+  1961→        where: { id: parseInt(company_id) },
+  1962→        select: { id: true, company_parent_id: true }
+  1963→    });
+  1964→
+  1965→    let rootCompanyId = company.company_parent_id || company.id;
+  1966→
+  1967→    const branches = await db.companies.findMany({
+  1968→        where: {
+  1969→            OR: [
+  1970→                { id: rootCompanyId },
+  1971→                { company_parent_id: rootCompanyId }
+  1972→            ]
+  1973→        },
+  1974→        select: { id: true }
+  1975→    });
+  1976→
+  1977→    return branches.map(b => b.id); 
+  1978→}
+  1979→
+  1980→async function calculateStorageUsed(company_id) {
+  1981→
+  1982→    const bucketName = process.env.S3_BUCKET_PREFIX;
+  1983→    const prefixes = [
+  1984→        `documents/${process.env.BRANCH}/${company_id}/`,
+  1985→        `stored_files/${company_id}/`
+  1986→    ]; 
+  1987→    
+  1988→    try {
+  1989→        let totalSize = 0;
+  1990→
+  1991→        for (const prefix of prefixes) {
+  1992→            let continuationToken = null;
+  1993→            do {
+  1994→                const params = {
+  1995→                    Bucket: bucketName,
+  1996→                    Prefix: prefix,
+  1997→                    ContinuationToken: continuationToken
+  1998→                };
+  1999→
+  2000→                const response = await s3Client.send(new ListObjectsV2Command(params));
+  2001→
+  2002→                response.Contents?.forEach(obj => {
+  2003→                    totalSize += obj.Size;
+  2004→                });
+  2005→
+  2006→                continuationToken = response.IsTruncated ? response.NextContinuationToken : null;
+  2007→            } while (continuationToken);
+  2008→
+  2009→        }
+  2010→
+  2011→        console.log("Información de almacenamiento utilizada:", totalSize / (1024 * 1024 * 1024));
+  2012→
+  2013→        return totalSize / (1024 * 1024 * 1024);
+  2014→
+  2015→    } catch (error) {
+  2016→        console.error("Error al calcular el almacenamiento:", error);
+  2017→        throw error; 
+  2018→    }
+  2019→}
+  2020→
+  2021→const uploadSignToS3 = async (company_id, document_package_signer_id, signBase64) => {
+  2022→    if (!signBase64) {
+  2023→        throw new Error("Firma no proporcionada");
+  2024→    }
+  2025→
+  2026→    const match = signBase64.match(/^data:(.+);base64,(.+)$/);
+  2027→    if (!match) {
+  2028→        throw new Error("Formato de firma inválido");
+  2029→    }
+  2030→
+  2031→    const mimeType = match[1];
+  2032→    const buffer = Buffer.from(match[2], "base64");
+  2033→
+  2034→    const extension = mimeType === "image/png" ? "png"
+  2035→                    : mimeType === "image/jpeg" || mimeType === "image/jpg" ? "jpg"
+  2036→                    : mimeType === "image/svg+xml" ? "svg"
+  2037→                    : "bin";
+  2038→
+  2039→    const signatureHash = crypto.createHash("sha256").update(buffer).digest("hex");
+  2040→
+  2041→    const key = `signatures/${company_id}/${document_package_signer_id}/${signatureHash}.${extension}`;
+  2042→
+  2043→    try {
+  2044→        await s3Client.send(new PutObjectCommand({
+  2045→            Bucket: BUCKET_NAME,
+  2046→            Key: key,
+  2047→            Body: buffer,
+  2048→            ContentType: mimeType,
+  2049→        }));
+  2050→
+  2051→        
+  2052→
+  2053→        const sign_url = buildS3Url(key);
+  2054→
+  2055→        return sign_url; 
+  2056→    } catch (error) {
+  2057→        console.error(`Error al subir firma para document_signer_id ${document_package_signer_id}:`, error);
+  2058→        throw error;
+  2059→    }
+  2060→};
+  2061→
+  2062→function buildS3Url(key) {
+  2063→  const bucket = process.env.S3_BUCKET_PREFIX;
+  2064→  const folder = process.env.S3_FOLDER;
+  2065→
+  2066→  let path = key;
+  2067→
+  2068→  if (folder && folder.trim() !== '') {
+  2069→    const encodedFolder = encodeURIComponent(folder);
+  2070→    path = `${encodedFolder}/${key}`;
+  2071→  }
+  2072→
+  2073→  return `https://${bucket}.s3.amazonaws.com/${path}`;
+  2074→}
+  2075→
+  2076→async function sendEmailRequestNotification(
+  2077→    emailTo,
+  2078→    USER_NAME,
+  2079→    PACKAGENAME,
+  2080→    PACKAGEID,
+  2081→    USER_ID,
+  2082→    ORDER
+  2083→
+  2084→) {
+  2085→    try {
+  2086→        var email = emailTo;
+  2087→
+  2088→        var _s = "Notificación de firma automática de grupo de documentos";
+  2089→      
+  2090→        var path = "./templates/notificacion_aprobacion_firma.html";
+  2091→
+  2092→        var _html = await readFile(path);
+  2093→
+  2094→        _html = findReplaceString(
+  2095→            _html,
+  2096→            "################USER_NAME################",
+  2097→            USER_NAME
+  2098→        );
+  2099→
+  2100→        _html = findReplaceString(
+  2101→            _html,
+  2102→            "################GRUPO_DOCUMENTOS################",
+  2103→           PACKAGENAME
+  2104→        );
+  2105→
+  2106→        const url =
+  2107→            process.env.URL_PACKAGE +
+  2108→            `?id=${PACKAGEID}&user=${USER_ID}&order=${ORDER}`;
+  2109→
+  2110→        _html = findReplaceString(
+  2111→            _html,
+  2112→            "################URL################",
+  2113→            url
+  2114→        );
+  2115→
+  2116→        
+  2117→        try {
+  2118→            let transporter = nodemailer.createTransport({
+  2119→                host: hostmail,
+  2120→                port: portmail,
+  2121→                secure: false,
+  2122→                auth: {
+  2123→                    user: usermail, // generated ethereal user
+  2124→                    pass: passmail, // generated ethereal password
+  2125→                },
+  2126→            });
+  2127→
+  2128→            const mailOptions = {
+  2129→                from: "Quality Sign <no-responder@quality-sign.co>", // sender address
+  2130→                to: email, // list of receivers
+  2131→                subject: _s, // Subject line
+  2132→                html: _html, //"<b>Nueva Contraseña:</b>&nbsp;<b>" + password + "</b>" // html body
+  2133→            };
+  2134→         
+  2135→           
+  2136→            transporter.sendMail(mailOptions, function (err, info) {
+  2137→
+  2138→                if (err) console.log(err);
+  2139→                else console.log(info);
+  2140→            });
+  2141→               
+  2142→
+  2143→        } catch (e) {
+  2144→            console.log(e)
+  2145→
+  2146→        }
+  2147→    } catch (e) {
+  2148→        console.log(e);
+  2149→    }
+  2150→}
+  2151→
+  2152→module.exports = {
+  2153→    getTemplatePreview,
+  2154→    createToken,
+  2155→    generateHash,
+  2156→    decodeToken,
+  2157→    getContentFromS3,
+  2158→    generate,
+  2159→    sendChangePasswordEmail,
+  2160→    makeRandoString,
+  2161→    createCustomToken,
+  2162→    exportDocumentsToExcel,
+  2163→    sendAgradecimientoSolicitudFirma,
+  2164→    sendSignedDocumentsNotification,
+  2165→    sendCancelSignRequestNotification,
+  2166→    sendSolicitudFirma,
+  2167→    sendReminderRequest,
+  2168→    sendSecondFactor,
+  2169→    sendCode,
+  2170→    sendCredentials,
+  2171→    sendNotificationAttemptOpenDocument,
+  2172→    sendNotificationSupport,
+  2173→    sendNotificationUpdateSupport,
+  2174→    sendNotificacionPrevencimiento,
+  2175→    sendNotificacionVencimiento,
+  2176→    sendGroupEmails,
+  2177→    sendEmailRequestNotification,
+  2178→    calculateStorageUsed,
+  2179→    getStorageUsed,
+  2180→    uploadSignToS3
+  2181→};
+  2182→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

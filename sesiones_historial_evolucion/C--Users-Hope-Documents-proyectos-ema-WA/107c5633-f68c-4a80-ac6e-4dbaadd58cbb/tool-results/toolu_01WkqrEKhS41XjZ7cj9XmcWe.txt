@@ -1,0 +1,199 @@
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-17- * @param {string} data.messageContent - Message text
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-18- * @param {number} data.leadId - Lead ID (optional)
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-19- * @returns {Promise<Object>} Sent message
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-20- */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js:21:export const sendTextMessage = async ({ lineId, phoneNumber, messageContent, leadId }) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-22-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-23-    const response = await api.post('/messages/send', {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-24-      lineId,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\messageService.js-25-      phoneNumber,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-339- * @param {string} phoneNumber - Customer phone number
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-340- * @param {number} lineId - WhatsApp line ID
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-341- * @param {boolean} isTyping - Typing state
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-342- */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js:343:export const sendTypingIndicator = (phoneNumber, lineId, isTyping) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-344-  const event = isTyping ? 'typing:start' : 'typing:stop';
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-345-  emit(event, { phoneNumber, lineId });
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-346-};
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\services\socket.js-347-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-197-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-198-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-199-       * Optimistic message send
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-200-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak:201:      sendMessageOptimistic: (tempMessage) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-202-        get().addMessage({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-203-          ...tempMessage,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-204-          status: 'sending',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js.bak-205-          id: tempMessage.tempId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-231-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-232-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-233-       * Optimistic message send
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-234-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:235:      sendMessageOptimistic: (tempMessage) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-236-        get().addMessage({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-237-          ...tempMessage,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-238-          status: 'sending',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-239-          id: tempMessage.tempId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-267-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-268-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-269-       * Send text message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-270-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:271:     sendTextMessageAction: async (phoneNumber, lineId, messageContent, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-272-        // 'get' ya está disponible gracias a (set, get)
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-273-        
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-274-        // Generate temporary ID
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-275-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-289-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-290-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-291-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-292-        // Add optimistic message
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:293:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-294-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-295-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-296-          // Send message to server
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-297-          const serverMessage = await sendTextMessage({
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-314-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-315-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-316-       * Send image message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-317-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:318:    sendImageMessageAction:  async (phoneNumber, lineId, file, caption, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-319-        // Generate temporary ID
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-320-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-321-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-322-        // Create optimistic message
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-335-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-336-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-337-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-338-        // Add optimistic message
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:339:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-340-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-341-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-342-          // Upload and send image
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-343-          const serverMessage = await uploadAndSendImage({
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-361-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-362-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-363-       * Send document message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-364-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:365:      sendDocumentMessageAction: async (phoneNumber, lineId, file, caption, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-366-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-367-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-368-        const tempMessage = {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-369-          tempId,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-379-          file_url: URL.createObjectURL(file),
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-380-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-381-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-382-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:383:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-384-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-385-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-386-          const serverMessage = await uploadAndSendDocument({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-387-            file,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-401-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-402-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-403-       * Send audio message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-404-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:405:      sendAudioMessageAction: async (phoneNumber, lineId, file, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-406-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-407-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-408-        const tempMessage = {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-409-          tempId,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-419-          file_url: URL.createObjectURL(file),
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-420-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-421-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-422-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:423:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-424-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-425-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-426-          const serverMessage = await uploadAndSendAudio({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-427-            file,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-440-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-441-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-442-       * Send video message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-443-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:444:      sendVideoMessageAction: async (phoneNumber, lineId, file, caption, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-445-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-446-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-447-        const tempMessage = {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-448-          tempId,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-458-          file_url: URL.createObjectURL(file),
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-459-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-460-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-461-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:462:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-463-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-464-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-465-          const serverMessage = await uploadAndSendVideo({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-466-            file,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-480-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-481-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-482-       * Send template message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-483-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:484:      sendTemplateMessageAction: async (phoneNumber, lineId, templateData, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-485-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-486-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-487-        // Build preview text from template content
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-488-        let previewText = templateData.template?.content || '[Template]';
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-508-          status: 'sending',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-509-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-510-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-511-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:512:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-513-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-514-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-515-          const response = await templateService.sendTemplateMessage({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-516-            templateId: templateData.templateId,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-532-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-533-      /**
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-534-       * Send interactive message with optimistic UI
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-535-       */
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:536:      sendInteractiveMessageAction: async (phoneNumber, lineId, interactiveData, leadId) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-537-        const tempId = `temp-${Date.now()}-${Math.random()}`;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-538-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-539-        // Build preview text from interactive data
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-540-        const previewText = interactiveData.whatsapp_payload?.body?.text ||
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-556-          status: 'sending',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-557-          created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-558-        };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-559-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:560:        get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-561-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-562-        try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-563-          const serverMessage = await sendInteractiveMessage({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-564-            lineId,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-30-    created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-31-  };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-32-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-33-  // Add optimistic message
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js:34:  get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-35-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-36-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-37-    // Send message to server
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-38-    const serverMessage = await sendTextMessage({
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-77-    created_at: new Date().toISOString()
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-78-  };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-79-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-80-  // Add optimistic message
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js:81:  get().sendMessageOptimistic(tempMessage);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-82-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-83-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-84-    // Upload and send image
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStoreActions.js-85-    const serverMessage = await uploadAndSendImage({

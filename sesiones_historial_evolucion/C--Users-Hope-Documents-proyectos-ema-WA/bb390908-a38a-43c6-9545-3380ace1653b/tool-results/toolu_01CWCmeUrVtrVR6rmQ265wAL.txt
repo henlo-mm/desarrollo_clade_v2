@@ -1,0 +1,405 @@
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AutomationService.js-154-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AutomationService.js-155-    const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AutomationService.js:156:      phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AutomationService.js-157-      accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\AutomationService.js-158-      businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-64-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-65-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:66:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-67-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-68-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-213-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-214-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:215:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-216-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-217-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-366-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-367-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:368:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-369-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-370-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-548-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-549-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:550:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-551-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-552-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-627-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-628-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:629:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-630-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-631-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-707-      try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-708-        const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js:709:          phoneNumberId: line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-710-          accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\FileUploadService.js-711-          businessAccountId: line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MessageQueueService.js-313-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MessageQueueService.js-314-    return new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MessageQueueService.js:315:      phoneNumberId: lineConfig.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MessageQueueService.js-316-      accessToken: lineConfig.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MessageQueueService.js-317-      businessAccountId: lineConfig.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-146- * Get phone line by Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-147- *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js:148: * @param {string} phoneNumberId - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-149- * @returns {Promise<Object>} Phone line data
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-150- */
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js:151:export async function getPhoneLineByMetaId(phoneNumberId) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-152-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-153-    const phoneLine = await PhoneLine.findOne({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js:154:      where: { phone_number_id: phoneNumberId }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-155-    });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-156-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-174- * @param {string} phoneLineData.name - Display name
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-175- * @param {string} phoneLineData.phone_number - Phone number (E.164 format)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js:176: * @param {string} phoneLineData.phone_number_id - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-177- * @param {string} phoneLineData.display_phone_number - Display phone number
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-178- * @param {string} phoneLineData.verified_name - Verified business name
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-200-      name: phoneLineData.name,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-201-      phone_number: phoneLineData.phone_number,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js:202:      phone_number_id: phoneLineData.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-203-      display_phone_number: phoneLineData.display_phone_number || null,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\PhoneLineService.js-204-      verified_name: phoneLineData.verified_name || null,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MediaDownloadService.js-30-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MediaDownloadService.js-31-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MediaDownloadService.js:32:        phoneNumberId: whatsAppLine.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MediaDownloadService.js-33-        accessToken: whatsAppLine.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\MediaDownloadService.js-34-        businessAccountId: whatsAppLine.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-73-      const { metadata, contacts, messages, statuses } = value;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-74-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js:75:      if (!metadata || !metadata.phone_number_id) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-76-        throw new Error('Missing metadata in webhook payload');
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-77-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-78-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js:79:      // Find the PhoneLine by phone_number_id – primary business entity
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-80-      const phoneLine = await PhoneLine.findOne({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js:81:        where: { phone_number_id: metadata.phone_number_id },
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-82-      });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-83-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-84-      if (!phoneLine) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js:85:        throw new Error(`PhoneLine not found for phone_number_id: ${metadata.phone_number_id}`);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-86-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-87-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-590-          if (whatsAppLine) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-591-            const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js:592:              phoneNumberId: whatsAppLine.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-593-              accessToken: whatsAppLine.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WebhookService.js-594-              businessAccountId: whatsAppLine.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-153- * @param {string} lineData.app_id - Meta App ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-154- * @param {string} lineData.business_account_id - Meta Business Account ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:155: * @param {string} lineData.phone_number_id - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-156- * @param {string} lineData.access_token - Meta Access Token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-157- * @param {string} lineData.webhook_secret - Webhook verification secret
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-173-      app_id: lineData.app_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-174-      business_account_id: lineData.business_account_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:175:      phone_number_id: lineData.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-176-      access_token: lineData.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-177-      webhook_secret: lineData.webhook_secret,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-219-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-220-    // If updating credentials, validate them first
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:221:    if (updateData.access_token || updateData.phone_number_id) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-222-      const credentialsToValidate = {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:223:        phone_number_id: updateData.phone_number_id || line.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-224-        access_token: updateData.access_token || line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-225-        business_account_id: updateData.business_account_id || line.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-237-      'app_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-238-      'business_account_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:239:      'phone_number_id',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-240-      'access_token',
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-241-      'webhook_secret',
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-364- *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-365- * @param {Object} credentials - Credentials to validate
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:366: * @param {string} credentials.phone_number_id - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-367- * @param {string} credentials.access_token - Meta Access Token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-368- * @param {string} credentials.business_account_id - Meta Business Account ID
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-372-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-373-    const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js:374:      phoneNumberId: credentials.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-375-      accessToken: credentials.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\WhatsAppLineService.js-376-      businessAccountId: credentials.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-20-   *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-21-   * @param {Object} config - Configuration object
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:22:   * @param {string} config.phoneNumberId - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-23-   * @param {string} config.accessToken - Meta Access Token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-24-   * @param {string} config.businessAccountId - Meta Business Account ID
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-26-   */
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-27-  constructor(config) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:28:    this.phoneNumberId = config.phoneNumberId;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-29-    this.accessToken = config.accessToken;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-30-    this.businessAccountId = config.businessAccountId;
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-107-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-108-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:109:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-110-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-111-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-155-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-156-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:157:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-158-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-159-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-209-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-210-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:211:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-212-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-213-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-259-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-260-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:261:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-262-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-263-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-309-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-310-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:311:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-312-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-313-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-353-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-354-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:355:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-356-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-357-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-387-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-388-      const response = await axios.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:389:        `${this.baseURL}/${this.phoneNumberId}/media`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-390-        form,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-391-        {
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-534-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-535-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:536:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-537-        {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-538-          messaging_product: 'whatsapp',
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-559-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-560-      const response = await this.client.get(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:561:        `/${this.phoneNumberId}/whatsapp_business_profile`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-562-        {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-563-          params: {
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-705-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-706-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:707:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-708-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-709-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-787-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-788-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:789:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-790-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-791-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-820-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-821-      const response = await this.client.post(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js:822:        `/${this.phoneNumberId}/messages`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-823-        payload
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\WhatsAppApiClient.js-824-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-139-   * @returns {Promise<Object>} Meta API response
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-140-   */
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js:141:  async sendTemplateMessage({ line, phoneNumberId, to, template, variableValues = [], headerParams = {}, buttonParams = [], headerCaption = null }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-142-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-143-      console.log('\n🔍 ========== TEMPLATE MANAGER - SEND TEMPLATE MESSAGE ==========');
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-156-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-157-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js:158:      // Use explicit phoneNumberId override when provided (PhoneLine.phone_number_id),
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js:159:      // otherwise fall back to the WhatsAppLine's phone_number_id
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js:160:      const effectivePhoneNumberId = phoneNumberId || line.phone_number_id;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js:161:      const url = `${this.baseUrl}/${effectivePhoneNumberId}/messages`;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-162-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\TemplateManager.js-163-      // Parse variables and buttons if needed
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-13- *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-14- * @param {Object} credentials - Credentials to validate
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:15: * @param {string} credentials.phone_number_id - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-16- * @param {string} credentials.access_token - Meta Access Token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-17- * @param {string} credentials.business_account_id - Meta Business Account ID
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-21-export async function validateCredentials(credentials) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-22-  const {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:23:    phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-24-    access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-25-    business_account_id,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-36-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-37-  // Check required fields
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:38:  if (!phone_number_id) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-39-    validationResult.errors.push('Phone Number ID is required');
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-40-  }
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-56-    // Create API client instance
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-57-    const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:58:      phoneNumberId: phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-59-      accessToken: access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-60-      businessAccountId: business_account_id,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-62-    });
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-63-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:64:    // Test 1: Fetch business profile (validates phone_number_id + access_token)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-65-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-66-      const businessProfile = await apiClient.getBusinessProfile();
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-82-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-83-      const phoneNumberStatus = await validatePhoneNumberStatus(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:84:        phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-85-        access_token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-86-      );
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-125- * Validate phone number status with Meta API
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-126- *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:127: * @param {string} phoneNumberId - Meta Phone Number ID
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-128- * @param {string} accessToken - Meta Access Token
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-129- * @returns {Promise<Object>} Phone number status info
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-130- */
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:131:async function validatePhoneNumberStatus(phoneNumberId, accessToken) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-132-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-133-    const axios = (await import('axios')).default;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-134-    const response = await axios.get(
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:135:      `https://graph.facebook.com/v21.0/${phoneNumberId}`,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-136-      {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-137-        headers: {
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-168-export async function quickValidate(credentials) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-169-  const {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:170:    phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-171-    access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-172-    business_account_id
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-173-  } = credentials;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-174-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:175:  if (!phone_number_id || !access_token || !business_account_id) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-176-    return {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-177-      valid: false,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-182-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-183-    const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:184:      phoneNumberId: phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-185-      accessToken: access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-186-      businessAccountId: business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-215-  try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-216-    const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js:217:      phoneNumberId: credentials.phone_number_id,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-218-      accessToken: credentials.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MetaApiValidator.js-219-      businessAccountId: credentials.business_account_id
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-22-   * Resolve API credentials for sending a message.
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-23-   *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:24:   * - phone_number_id  → from PhoneLine (the actual phone that handles this conversation)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-25-   * - access_token / business_account_id → from WhatsAppLine (WABA credentials)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-26-   *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:27:   * Falls back to WhatsAppLine.phone_number_id when phoneLineId is not provided.
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-28-   *
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-29-   * @param {number} lineId       - WhatsAppLine.id
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-30-   * @param {number} phoneLineId  - PhoneLine.id (optional)
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:31:   * @returns {Promise<{line, phoneNumberId, accessToken, businessAccountId}>}
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-32-   */
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-33-  static async resolveCredentials(lineId, phoneLineId) {
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-37-    if (!line.is_active) throw new AppError('WhatsApp line is not active', 400);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-38-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:39:    let phoneNumberId = line.phone_number_id;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-40-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-41-    if (phoneLineId) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-42-      const phoneLine = await PhoneLine.findByPk(phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:43:      if (phoneLine?.phone_number_id) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:44:        phoneNumberId = phoneLine.phone_number_id;
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-45-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-46-    }
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-48-    return {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-49-      line,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:50:      phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-51-      accessToken: line.access_token,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-52-      businessAccountId: line.business_account_id,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-66-  static async sendTextMessage({ lineId, phoneLineId, phoneNumber, messageContent, userId, leadId, campaignId, conversationAssignmentId, assignedUserIds }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-67-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:68:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-69-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-70-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-71-      console.log('[MessageSender] Creating WhatsApp API client with:', {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:72:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-73-        accessTokenLength: accessToken?.length,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-74-        accessTokenStart: accessToken?.substring(0, 20),
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-77-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-78-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:79:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-80-        accessToken: accessToken?.trim(),
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-81-        businessAccountId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-186-  }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-187-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:188:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-189-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-190-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-191-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:192:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-193-        accessToken,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-194-        businessAccountId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-303-  }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-304-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:305:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-306-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-307-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-308-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:309:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-310-        accessToken,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-311-        businessAccountId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-416-  }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-417-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:418:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-419-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-420-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-421-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:422:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-423-        accessToken,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-424-        businessAccountId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-541-  }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-542-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:543:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-544-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-545-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-546-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:547:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-548-        accessToken,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-549-        businessAccountId
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-685-  static async sendInteractiveMessage({ lineId, phoneLineId, phoneNumber, interactiveData, userId, leadId, campaignId, conversationAssignmentId, assignedUserIds }) {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-686-    try {
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:687:      const { line, phoneNumberId, accessToken, businessAccountId } = await MessageSender.resolveCredentials(lineId, phoneLineId);
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-688-
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-689-      // Create WhatsApp API client
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-690-      const apiClient = new WhatsAppApiClient({
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js:691:        phoneNumberId,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-692-        accessToken,
+C:\Users\Hope\Documents\proyectos\ema-WA\backend\src\services\whatsapp\MessageSender.js-693-        businessAccountId

@@ -1,0 +1,1018 @@
+     1→generator client {
+     2→  provider = "prisma-client-js"
+     3→  timeout  = "1000000"
+     4→}
+     5→
+     6→datasource db {
+     7→  provider = "mysql"
+     8→  url      = env("DATABASE_URL")
+     9→}
+    10→
+    11→model users {
+    12→  id                             BigInt                           @id @default(autoincrement())
+    13→  firstname                      String?                          @db.VarChar(200)
+    14→  lastname                       String?                          @db.VarChar(200)
+    15→  email                          String?                          @db.VarChar(200)
+    16→  password                       String?                          @db.VarChar(100)
+    17→  type                           String?                          @db.VarChar(100)
+    18→  role_id                        BigInt?                           @db.BigInt
+    19→  active                         String?                          @db.VarChar(1)
+    20→  created_at                     DateTime?
+    21→  updated_at                     DateTime?                        @default(now())
+    22→  phone_code                     Int?                         
+    23→  phone                          String?                          @db.VarChar(100)
+    24→  last_connection                DateTime?
+    25→  profession                     String?                          @db.VarChar(200)
+    26→  country_id                     BigInt?
+    27→  department_id                  BigInt?
+    28→  city_id                        BigInt?
+    29→  postal_code                    String?                          @db.VarChar(200)
+    30→  address                        String?                          @db.Text
+    31→  avatar_picture                 String?                          @db.LongText
+    32→  date_birth                     DateTime?
+    33→  company_id                     BigInt?
+    34→  signer                         String?                          @default("0") @db.VarChar(1)
+    35→  id_number                      String?                          @db.VarChar(200)
+    36→  id_type                        BigInt?
+    37→  verification_digit             Int?
+    38→  two_factor_login               String?                          @db.VarChar(10)
+    39→  accept_terms_and_conditions    String?                          @db.VarChar(10)
+    40→  accept_data                    String?                          @db.VarChar(10)
+    41→  accept_privacy_policy          String?                          @db.VarChar(10)
+    42→  admin_sign                     String?                          @db.LongText
+    43→  company_sign_default           String?                          @default("0") @db.VarChar(1)
+    44→  deleted                        Boolean                          @default(false)
+    45→  attempts_log                   attempts_log[]
+    46→  cancelled_requests             cancelled_requests_logs[]
+    47→  document_packages_signers      document_packages_signers[]
+    48→  document_packages_signers_logs document_packages_signers_logs[]
+    49→  document_signer                document_signers[]
+    50→  templates                      document_template_versions[]
+    51→  group_signers                  documents_group_signers[]
+    52→  download_documents_request     download_documents_requests[]
+    53→  signature_rejection_reasons    signature_rejection_reasons[]
+    54→  support_requests                support_requests[]
+    55→  user_group_membership          user_group_membership[]
+    56→  document_package_history     document_package_history[]
+    57→  company_packages_assignments   company_packages_assignments[]
+    58→  package_transactions           package_transactions[]
+    59→  cities                         cities?                          @relation(fields: [city_id], references: [id])
+    60→  company                        companies?                       @relation(fields: [company_id], references: [id])
+    61→  countries                      countries?                       @relation(fields: [country_id], references: [id])
+    62→  departments                    departments?                     @relation(fields: [department_id], references: [id])
+    63→  doc_type                       identification_types?            @relation(fields: [id_type], references: [id])
+    64→  role                           roles?                           @relation(fields: [role_id], references: [id])
+    65→
+    66→  @@index([city_id], map: "users_city_id_fkey")
+    67→  @@index([company_id], map: "users_company_id_fkey")
+    68→  @@index([country_id], map: "users_country_id_fkey")
+    69→  @@index([department_id], map: "users_department_id_fkey")
+    70→  @@index([id_type], map: "users_id_type_fkey")
+    71→}
+    72→
+    73→model roles {
+    74→  id          BigInt    @id @default(autoincrement())
+    75→  name        String?   @db.VarChar(200)
+    76→  description String?   @db.VarChar(200)
+    77→  group       String?   @db.VarChar(200)
+    78→  default     String?   @db.VarChar(200)
+    79→  active      String?   @db.VarChar(1)
+    80→  permissions String?   @db.Text
+    81→  created_at  DateTime?
+    82→  updated_at  DateTime? @default(now())
+    83→
+    84→  users      users[]
+    85→}
+    86→
+    87→model permissions {
+    88→  id          BigInt    @id @default(autoincrement())
+    89→  name        String?   @db.Text
+    90→  description String?   @db.Text
+    91→  group       String?   @db.Text
+    92→  access      String?   @db.Text
+    93→  default     String?   @db.VarChar(200)
+    94→  role_id     String?   @db.VarChar(100)
+    95→  active      String?   @db.VarChar(1)
+    96→  only_read   String?   @db.VarChar(1)
+    97→  created_at  DateTime?
+    98→  updated_at  DateTime? @default(now())
+    99→}
+   100→
+   101→model sessions {
+   102→  id         BigInt    @id @default(autoincrement())
+   103→  hash       String?   @db.Text
+   104→  data       String?   @db.Text
+   105→  token      String?   @db.Text
+   106→  user_id    String?   @db.VarChar(100)
+   107→  created_at DateTime?
+   108→  updated_at DateTime? @default(now())
+   109→}
+   110→
+   111→model password_resets {
+   112→  id         BigInt    @id @default(autoincrement())
+   113→  email      String?   @db.Text
+   114→  token      String?   @db.Text
+   115→  code       String?   @db.VarChar(100)
+   116→  created_at DateTime?
+   117→  updated_at DateTime? @default(now())
+   118→}
+   119→
+   120→model companies {
+   121→  id                       BigInt                         @id @default(autoincrement())
+   122→  avatar                   String?                        @db.LongText
+   123→  user_id                  String?                        @db.VarChar(100)
+   124→  fiscal_name              String?                        @db.VarChar(200)
+   125→  company_name             String                         @db.VarChar(200)
+   126→  company_parent_id        BigInt?
+   127→  address                  String?                        @db.Text
+   128→  contact_person           String?                        @db.VarChar(100)
+   129→  phone                    String?                        @db.VarChar(100)
+   130→  phone_code                    Int?                       
+   131→  email                    String?                        @db.VarChar(200)
+   132→  country_id               Int?
+   133→  department_id            Int?
+   134→  city_id                  Int?
+   135→  id_number                String?                        @db.VarChar(200)
+   136→  id_type                  BigInt?
+   137→  verification_digit       Int?
+   138→  type                     String?                        @db.VarChar(200)
+   139→  created_at               DateTime?
+   140→  updated_at               DateTime?                      @default(now())
+   141→  api_key                  String?                        @db.Text
+   142→  bearer_token             String?                        @db.Text
+   143→  active                   String?                        @db.VarChar(1)
+   144→  deleted                  Boolean                        @default(false)
+   145→  support_phone            String?                        @db.VarChar(100)
+   146→  support_phone_code       Int?                       
+   147→  support_email            String?                        @db.VarChar(200)
+   148→  support_message          String?                        @db.Text
+   149→  notification_email       String?                        @db.VarChar(200)
+   150→  parent             companies?  @relation("CompanyHierarchy", fields: [company_parent_id], references: [id])
+   151→  children companies[] @relation("CompanyHierarchy")
+   152→  attempts_log             attempts_log[]
+   153→  advanced_settings        company_advanced_options[]
+   154→  company_enabled_features company_enabled_features[]
+   155→  packages_assignments     company_packages_assignments[]
+   156→  support_requests         support_requests[]
+   157→  storage                  company_storage[]
+   158→  signers                  document_packages_signers[]
+   159→  user                     users[]
+   160→  templates                templates[]
+   161→  otp_counters             otp_counters[]
+   162→  doc_type                 identification_types?     @relation(fields: [id_type], references: [id])
+   163→
+   164→}
+   165→
+   166→
+   167→model document_types {
+   168→  id         BigInt      @id @default(autoincrement())
+   169→  name       String?     @db.VarChar(200)
+   170→  type       String?     @db.VarChar(200)
+   171→  created_at DateTime?
+   172→  updated_at DateTime?   @default(now())
+   173→  active     String?     @db.VarChar(1)
+   174→  company_id Int?
+   175→  deleted    Boolean     @default(false)
+   176→  templates  templates[]
+   177→}
+   178→
+   179→model document_packages_header {
+   180→  id                   BigInt                      @id @default(autoincrement())
+   181→  company_id           Int?
+   182→  name                 String?                     @db.VarChar(200)
+   183→  is_pdf               Boolean                     @default(false)
+   184→  token                String?                     @db.LongText
+   185→  expires_at           DateTime?
+   186→  created_at           DateTime?
+   187→  updated_at           DateTime?                   @default(now())
+   188→  active               String?                     @db.VarChar(1)
+   189→  user_id              Int?
+   190→  signed_at            DateTime?
+   191→  status               String?                     @db.VarChar(200)
+   192→  rejected_at          DateTime?
+   193→  sent_sign_request_at DateTime?
+   194→  ip_address           String?                     @db.VarChar(200)
+   195→  fingerprint          String?                     @db.LongText
+   196→  viewed_at            String?                     @db.LongText
+   197→  user_id_creator      Int?
+   198→  visitor_ip           String?                     @db.LongText
+   199→  expires_in_days      Int?
+   200→  api_key              String?                     @db.Text
+   201→  contract_number      String?                     @db.VarChar(200)
+   202→  password_generated   String?                     @db.Text
+   203→  order                Int?
+   204→  has_signers          Int
+   205→  approval_status      Int?                         
+   206→  has_recipients       Int                         @default(0)
+   207→  recipients_later     Int                         @default(0)
+   208→  deadline_days        Int?
+   209→  send_reminder        Boolean                     @default(false) 
+   210→  reminder_days_interval         Int?        
+   211→  deleted              Boolean                     @default(false)
+   212→  
+   213→  parent_id   BigInt?
+   214→  folder_order       Int?   
+   215→
+   216→  parent      document_packages_header? @relation("FolderHierarchy", fields: [parent_id], references: [id])
+   217→  children    document_packages_header[] @relation("FolderHierarchy") 
+   218→
+   219→  package_features     document_package_features[]
+   220→  documents            document_packages_details[]
+   221→  signers              document_packages_signers[]
+   222→  group_signers        documents_group_signers[]
+   223→  group_recipients     request_recipients[]
+   224→  document_permissions document_permissions[]
+   225→}
+   226→
+   227→model document_package_auto_sign_request  {
+   228→  id             BigInt    @id @default(autoincrement())
+   229→  user_id        BigInt
+   230→  document_package_header_id     BigInt
+   231→  status          Int?
+   232→  order          Int?
+   233→  requested_at   DateTime  @default(now())
+   234→  responded_at   DateTime?
+   235→  response_by    Int?
+   236→  response_ip    String?   @db.VarChar(200)
+   237→  notes          String?   @db.Text
+   238→}
+   239→
+   240→model document_packages_details {
+   241→  id                         BigInt                                     @id @default(autoincrement())
+   242→  document_package_header_id BigInt
+   243→  template_version_id        BigInt?
+   244→  content                    String?                                    @db.LongText
+   245→  name                       String?                                    @db.VarChar(255) 
+   246→  signers_fields             String?                                    @db.LongText
+   247→  signers_fields_values      String?                                    @db.LongText
+   248→  created_at                 DateTime?
+   249→  updated_at                 DateTime?                                  @default(now())
+   250→  active                     String?                                    @db.VarChar(1)
+   251→  company_id                 Int?
+   252→  fields                     String?                                    @db.LongText
+   253→  fields_values              String?                                    @db.LongText
+   254→  modified_content           String?                                    @db.LongText
+   255→  contract_number            String?                                    @db.VarChar(200)
+   256→  document_packages_header   document_packages_header                   @relation(fields: [document_package_header_id], references: [id])
+   257→  template                   document_template_versions?                                 @relation(fields: [template_version_id], references: [id])
+   258→  signers                    document_packages_signers_details_values[]
+   259→
+   260→  @@index([document_package_header_id], map: "document_packages_details_document_package_header_id_fkey")
+   261→}
+   262→
+   263→model templates {
+   264→  id               BigInt                       @id @default(autoincrement())
+   265→  document_type_id BigInt?
+   266→  tpl_name         String?                      @db.LongText
+   267→  content          String?                      @db.LongText
+   268→  header_content   String?                      @db.LongText
+   269→  footer_content   String?                      @db.LongText
+   270→  company_id       BigInt?
+   271→  fields           String?                      @db.LongText
+   272→  fields_description           String?                      @db.LongText
+   273→  fields_values    String?                      @db.LongText
+   274→  text_variables   String?                      @db.LongText
+   275→  order_variables   String?                     @db.LongText
+   276→  visibility       Int?
+   277→  visibility_activation_method Int?     @default(1)
+   278→  active           String?                      @db.VarChar(1)
+   279→  signers_fields   String?                      @db.LongText
+   280→  signers_fields_sizes   String?                  
+   281→  deleted          Boolean                      @default(false)
+   282→  pages_range      String?                      @db.LongText
+   283→  paper_size       String?                      @default("Letter") @db.VarChar(255)
+   284→  custom_height    Float?
+   285→  custom_width     Float?
+   286→  created_at       DateTime?
+   287→  updated_at       DateTime?                    @default(now())
+   288→
+   289→  doc_templates    document_template_versions[]
+   290→  document_type    document_types?              @relation(fields: [document_type_id], references: [id])
+   291→  company          companies?                   @relation(fields: [company_id], references: [id])
+   292→  template_fields     template_fields[] 
+   293→
+   294→  @@index([document_type_id], map: "templates_document_type_id_fkey")
+   295→}
+   296→
+   297→model groups {
+   298→  id        BigInt    @id @default(autoincrement())
+   299→  name      String
+   300→  company_id       Int
+   301→  user_creator_id       Int
+   302→  members   user_group_membership[]
+   303→  created_at DateTime @default(now())
+   304→  updated_at DateTime @updatedAt
+   305→}
+   306→
+   307→model user_group_membership {
+   308→  id       BigInt  @id @default(autoincrement())
+   309→  user_id  BigInt
+   310→  group_id BigInt
+   311→  created_at DateTime @default(now())
+   312→  updated_at DateTime @updatedAt
+   313→
+   314→  user  users  @relation(fields: [user_id], references: [id], onDelete: Cascade)
+   315→  group groups @relation(fields: [group_id], references: [id], onDelete: Cascade)
+   316→
+   317→  @@index([user_id, group_id])
+   318→}
+   319→
+   320→model document_permissions {
+   321→  id              BigInt   @id @default(autoincrement())
+   322→  document_package_header_id BigInt
+   323→  grantee_id      BigInt           
+   324→  grantee_type    String            
+   325→  can_read        Boolean @default(false)
+   326→  can_edit        Boolean @default(false)
+   327→  can_delete      Boolean @default(false)
+   328→  can_manage_permissions Boolean @default(false)
+   329→  created_at                   DateTime  @default(now())
+   330→  updated_at                   DateTime  @updatedAt
+   331→
+   332→  document_package_header document_packages_header @relation(fields: [document_package_header_id], references: [id])
+   333→
+   334→  @@index([grantee_id, grantee_type])
+   335→}
+   336→
+   337→model template_fields {
+   338→  id           BigInt     @id @default(autoincrement())
+   339→  template_id  BigInt
+   340→  name         String
+   341→  order        Int
+   342→  field_type_id Int
+   343→  placeholder  String?
+   344→  options       String?
+   345→  template     templates  @relation(fields: [template_id], references: [id])
+   346→  field_type   field_types @relation(fields: [field_type_id], references: [id])
+   347→}
+   348→
+   349→model field_types {
+   350→  id         Int      @id @default(autoincrement())
+   351→  code       String   @unique 
+   352→  label      String           
+   353→  created_at DateTime @default(now())
+   354→
+   355→  fields     template_fields[] 
+   356→}
+   357→
+   358→model document_packages_signers {
+   359→  id                             BigInt                                     @id @default(autoincrement())
+   360→  document_package_header_id     BigInt?
+   361→  user_id                        BigInt?
+   362→  company_id                     BigInt
+   363→  status                         String?                                    @db.VarChar(200)
+   364→  active                         String?                                    @db.VarChar(1)
+   365→  ip_address                     String?                                    @db.VarChar(200)
+   366→  contract_number                String?                                    @db.VarChar(200)
+   367→  liquidation_id                 String?                                    @db.VarChar(200)
+   368→  process_type                   Int                                        @default(0)
+   369→  user_id_creator                Int?
+   370→  password_generated             String?                                    @db.Text
+   371→  fingerprint                    String?                                    @db.LongText
+   372→  viewed_at                      String?                                    @db.LongText
+   373→  fields                         String?                                    @db.LongText
+   374→  fields_values                  String?                                    @db.LongText
+   375→  token                          String?                                    @db.LongText
+   376→  signed_at                      DateTime?
+   377→  sent_sign_request_at           DateTime?
+   378→  rejected_at                    DateTime?
+   379→  expires_at                     DateTime?
+   380→  scheduled_send_at              DateTime?
+   381→  expires_in_days                DateTime?
+   382→  from_api                       Int                                        @default(0)
+   383→  created_at                     DateTime?
+   384→  updated_at                     DateTime?                                  @default(now())
+   385→  processing_status              Int                                        @default(0)
+   386→  is_pdf                         Int                                        @default(0)
+   387→  send_reminder                  Boolean                                    @default(false) 
+   388→  reminder_days_interval         Int?                                       
+   389→  last_reminder_sent_at          DateTime?                                  
+   390→  next_reminder_at               DateTime?
+   391→  recipient_scheduled_send_at    DateTime?
+   392→  recipients_sent_at             DateTime?
+   393→  request_hash                   String?                   @db.Text
+   394→  package_name                   String?                                       
+   395→  cancelled_requests             cancelled_requests_logs[]
+   396→  company                        companies                                  @relation(fields: [company_id], references: [id])
+   397→  document_packages_header       document_packages_header?                  @relation(fields: [document_package_header_id], references: [id])
+   398→  user                           users?                                       @relation(fields: [user_id], references: [id])
+   399→  documents                      document_packages_signers_details_values[]
+   400→  document_packages_signers_logs document_packages_signers_logs[]
+   401→  document_sign_images           document_sign_images[]
+   402→  signers                        document_signers[]
+   403→  signature_rejection_reasons    signature_rejection_reasons[]
+   404→  validation_codes               validation_codes[]
+   405→  recipients     request_recipients[]
+   406→  features       signature_features[]
+   407→  email_log      email_log[]
+   408→  package_transactions           package_transactions[]
+   409→  @@index([company_id], map: "document_packages_signers_company_id_fkey")
+   410→  @@index([document_package_header_id], map: "document_packages_signers_document_package_header_id_fkey")
+   411→}
+   412→
+   413→
+   414→model signature_features {
+   415→  id                      BigInt     @id @default(autoincrement())
+   416→  document_package_signer_id               BigInt
+   417→  feature_id              BigInt
+   418→  created_at              DateTime?  @default(now())
+   419→  updated_at              DateTime?  @default(now())
+   420→
+   421→  signature               document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   422→  feature                 features                  @relation(fields: [feature_id], references: [id])
+   423→
+   424→  @@unique([document_package_signer_id, feature_id]) 
+   425→  @@index([document_package_signer_id])
+   426→  @@index([feature_id])
+   427→}
+   428→
+   429→model document_packages_signers_logs {
+   430→  id                         BigInt                    @id @default(autoincrement())
+   431→  document_package_signer_id BigInt
+   432→  event_description          String?                   @db.VarChar(500)
+   433→  performed_by_user_id       BigInt?
+   434→  ip_address                 String?                   @db.VarChar(200)
+   435→  created_at                 DateTime                  @default(now())
+   436→  updated_at                 DateTime?                 @default(now())
+   437→  document_packages_signers  document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   438→  user                       users?                    @relation(fields: [performed_by_user_id], references: [id])
+   439→
+   440→  @@index([document_package_signer_id], map: "document_packages_signers_logs_document_package_signer_id_fkey")
+   441→  @@index([performed_by_user_id], map: "document_packages_signers_logs_performed_by_user_id_fkey")
+   442→}
+   443→
+   444→model document_packages_signers_details_values {
+   445→  id                         BigInt                    @id @default(autoincrement())
+   446→  document_package_detail_id BigInt?
+   447→  document_package_signer_id BigInt
+   448→  company_id                 BigInt?
+   449→  name                       String?                   @db.VarChar(255)
+   450→  visibility                 Int?
+   451→  document_type_id           BigInt?
+   452→  signers_fields             String?                   @db.LongText
+   453→  qr_field                    String?                   @db.Text
+   454→  signers_fields_values      String?                   @db.LongText
+   455→  fields                     String?                   @db.LongText
+   456→  fields_values              String?                   @db.LongText
+   457→  content                    String?                   @db.LongText
+   458→  modified_content           String?                   @db.LongText
+   459→  s3_key                        String?                   @db.VarChar(255)
+   460→  document_hash              String?                   @db.VarChar(120)
+   461→  created_at                 DateTime?
+   462→  updated_at                 DateTime?                 @default(now())
+   463→  attempts_log               attempts_log[]
+   464→  document_packages_details  document_packages_details? @relation(fields: [document_package_detail_id], references: [id])
+   465→  document_packages_signer   document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   466→}
+   467→
+   468→model document_signers {
+   469→  id                             BigInt                    @id @default(autoincrement())
+   470→  document_package_signer_id     BigInt
+   471→  document_package_detail_values String?                   @db.LongText
+   472→  status                         String?                   @db.VarChar(200)
+   473→  user_id                        BigInt?
+   474→  ip_address                     String?                   @db.VarChar(200)
+   475→  location                       String?                   @db.LongText
+   476→  geolocation                    String?                   @db.LongText
+   477→  token                          String?                   @db.LongText
+   478→  order                          Int?
+   479→  signed_at                      DateTime?
+   480→  sent_sign_request_at           DateTime?
+   481→  fingerprint                    String?                   @db.LongText
+   482→  viewed_at                      String?                   @db.LongText
+   483→  rejected_at                    DateTime?
+   484→  expires_at                     DateTime?
+   485→  expires_in_days                DateTime?
+   486→  sign                           String?                   @db.LongText
+   487→  sign_url                       String?                   @db.VarChar(200)
+   488→  signature_hash                 String?                   @db.LongText
+   489→  created_at                     DateTime?
+   490→  updated_at                     DateTime?                 @default(now())
+   491→  scheduled_send_at              DateTime?
+   492→  document_packages_signers      document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   493→  users                          users?                    @relation(fields: [user_id], references: [id])
+   494→  document_pdf417_code           String?                   @db.VarChar(5000)
+   495→
+   496→  @@index([document_package_signer_id], map: "document_signers_document_package_signer_id_fkey")
+   497→  @@index([user_id], map: "document_signers_user_id_fkey")
+   498→}
+   499→
+   500→model countries {
+   501→  id       BigInt  @id @default(autoincrement())
+   502→  name     String? @db.VarChar(200)
+   503→  prefix   String? @db.Char(4)  
+   504→  code     Int?    @db.Int  
+   505→  timezone String? @db.VarChar(200)
+   506→  user     users[]
+   507→}
+   508→
+   509→model cities {
+   510→  id            BigInt  @id @default(autoincrement())
+   511→  department_id Int?
+   512→  name          String? @db.VarChar(200)
+   513→  user          users[]
+   514→}
+   515→
+   516→model departments {
+   517→  id         BigInt  @id @default(autoincrement())
+   518→  country_id Int?
+   519→  name       String? @db.VarChar(200)
+   520→  user       users[]
+   521→}
+   522→
+   523→model identification_types {
+   524→  id           BigInt    @id @default(autoincrement())
+   525→  name         String?   @db.VarChar(200)
+   526→  abbreviation String?   @db.VarChar(10)
+   527→  country_id   BigInt?
+   528→  priority     Int?
+   529→  field_type   String?   @db.VarChar(20)
+   530→  created_at   DateTime?
+   531→  updated_at   DateTime? @default(now())
+   532→  user         users[]
+   533→  company      companies[]
+   534→
+   535→}
+   536→
+   537→model documents_group_signers {
+   538→  id                         BigInt                   @id @default(autoincrement())
+   539→  document_package_header_id BigInt
+   540→  user_id                    BigInt?
+   541→  order                      Int
+   542→  is_default_sign            Int                      @default(0)
+   543→  days_to_sign               Int?
+   544→  created_at                 DateTime?
+   545→  updated_at                 DateTime?                @default(now())
+   546→  document_packages_header   document_packages_header @relation(fields: [document_package_header_id], references: [id])
+   547→  user                       users?                   @relation(fields: [user_id], references: [id])
+   548→
+   549→  @@index([document_package_header_id], map: "documents_group_signers_document_package_header_id_fkey")
+   550→  @@index([user_id], map: "documents_group_signers_user_id_fkey")
+   551→}
+   552→
+   553→model request_recipients {
+   554→  id                         BigInt                   @id @default(autoincrement())
+   555→  document_package_header_id BigInt? 
+   556→  document_package_signer_id BigInt? 
+   557→  type                      Int                     @default(0)
+   558→  email                    String?   @db.VarChar(255)
+   559→  created_at                 DateTime?
+   560→  updated_at                 DateTime?                @default(now())
+   561→  document_packages_header   document_packages_header? @relation(fields: [document_package_header_id], references: [id])
+   562→  document_packages_signers   document_packages_signers? @relation(fields: [document_package_signer_id], references: [id])
+   563→
+   564→}
+   565→
+   566→model document_template_versions {
+   567→  id             BigInt    @id @default(autoincrement())
+   568→  user_id        BigInt
+   569→  template_id    BigInt
+   570→  version_number Int
+   571→  paper_size     String?   @default("Letter") @db.VarChar(255)
+   572→  custom_height  Float?
+   573→  custom_width   Float?
+   574→  tpl_name       String?   @db.VarChar(200)
+   575→  signers_fields String?   @db.LongText
+   576→  content        String?   @db.LongText
+   577→  header_content String?   @db.LongText
+   578→  footer_content String?   @db.LongText
+   579→  active         String?   @db.VarChar(1)
+   580→  visibility     Int?
+   581→  created_at     DateTime?
+   582→  updated_at     DateTime? @default(now())
+   583→  fields         String?   @db.LongText
+   584→  deleted        Boolean   @default(false)
+   585→  visibility_activation_method Int? @default(1)
+   586→  document_type_id            BigInt?
+   587→  company_id                  Int?
+   588→  fields_description          String?   @db.LongText
+   589→  signers_fields_sizes        String?   @db.LongText
+   590→  pages_range                 String?   @db.LongText
+   591→
+   592→  templates      templates @relation(fields: [template_id], references: [id])
+   593→  users          users     @relation(fields: [user_id], references: [id])
+   594→  doc_packages     document_packages_details[]
+   595→  @@index([template_id], map: "document_template_versions_template_id_fkey")
+   596→  @@index([user_id], map: "document_template_versions_user_id_fkey")
+   597→}
+   598→
+   599→model home_page_banners {
+   600→  id          BigInt    @id @default(autoincrement())
+   601→  user_id     BigInt
+   602→  status      Int       @default(1)
+   603→  name        String    @db.VarChar(255)
+   604→  image_url   String?   @db.VarChar(255)
+   605→  link        String?   @db.VarChar(255)
+   606→  description String
+   607→  start_date  DateTime  @db.Date
+   608→  end_date    DateTime  @db.Date
+   609→  created_at  DateTime?
+   610→  updated_at  DateTime? @default(now())
+   611→  deleted     Boolean   @default(false)
+   612→}
+   613→
+   614→model document_package_history {
+   615→  id                         BigInt    @id @default(autoincrement())
+   616→  user_id                    BigInt
+   617→  document_package_header_id BigInt
+   618→  actions                    String    @db.LongText
+   619→  created_at                 DateTime?
+   620→  updated_at                 DateTime? @default(now())
+   621→  user                         users?   @relation(fields: [user_id], references: [id])
+   622→}
+   623→
+   624→model document_viewer {
+   625→  id                         BigInt    @id @default(autoincrement())
+   626→  user_id                    BigInt
+   627→  document_package_signer_id BigInt
+   628→  viewed_at                  DateTime?
+   629→  token                      String
+   630→  created_at                 DateTime?
+   631→  updated_at                 DateTime? @default(now())
+   632→}
+   633→
+   634→model cancelled_requests_logs {
+   635→  id                         BigInt                    @id @default(autoincrement())
+   636→  document_package_signer_id BigInt
+   637→  user_id                    BigInt?
+   638→  comment                    String?                   @db.LongText
+   639→  created_at                 DateTime?
+   640→  updated_at                 DateTime?                 @default(now())
+   641→  document_packages_signers  document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   642→  user                       users?                    @relation(fields: [user_id], references: [id])
+   643→
+   644→  @@index([document_package_signer_id], map: "cancelled_requests_logs_document_package_signer_id_fkey")
+   645→  @@index([user_id], map: "cancelled_requests_logs_user_id_fkey")
+   646→}
+   647→
+   648→enum AttemptType {
+   649→  ACCESS
+   650→  DOWNLOAD
+   651→}
+   652→
+   653→model attempts_log {
+   654→  id                                      BigInt                                   @id @default(autoincrement())
+   655→  document_package_signer_id              BigInt
+   656→  document_package_signer_detail_value_id BigInt
+   657→  company_id                              BigInt
+   658→  ip_address                              String?
+   659→  type                                    AttemptType                              @default(ACCESS)
+   660→  created_at                              DateTime?
+   661→  updated_at                              DateTime?                                @default(now())
+   662→  user_id                                 BigInt
+   663→  company                                 companies                                @relation(fields: [company_id], references: [id])
+   664→  document                                document_packages_signers_details_values @relation(fields: [document_package_signer_detail_value_id], references: [id])
+   665→  user                                    users                                    @relation(fields: [user_id], references: [id])
+   666→
+   667→  @@index([company_id], map: "attempts_log_company_id_fkey")
+   668→  @@index([document_package_signer_detail_value_id], map: "attempts_log_document_package_signer_detail_value_id_fkey")
+   669→  @@index([user_id], map: "attempts_log_user_id_fkey")
+   670→}
+   671→
+   672→
+   673→model company_advanced_options {
+   674→  id                                 BigInt    @id @default(autoincrement())
+   675→  company_id                         BigInt
+   676→  photo_control                      Int       @default(0)
+   677→  geolocation_control                Int       @default(0)
+   678→  users_limit                        Int       @default(3)
+   679→  storage_capacity                   Int       @default(3)
+   680→  storage_time_limit                 Int       @default(30)
+   681→  api_config                         Int       @default(0)
+   682→  validation_code_control            Int       @default(0)
+   683→  email_message                      String?   @db.LongText
+   684→  is_editing_document_allowed        Int       @default(0)
+   685→  is_document_types_allowed          Int       @default(0)
+   686→  document_open_attempt_notification Int       @default(0)
+   687→  document_upload_quantity           Int       @default(10)
+   688→  document_size_limit                Int       @default(20)
+   689→  created_at                         DateTime?
+   690→  updated_at                         DateTime? @default(now())
+   691→  company                            companies @relation(fields: [company_id], references: [id])
+   692→
+   693→  @@index([company_id], map: "company_advanced_options_company_id_fkey")
+   694→}
+   695→
+   696→model features {
+   697→  id                        BigInt                      @id @default(autoincrement())
+   698→  name                      String                      @db.VarChar(200)
+   699→  description               String?                     @db.Text
+   700→  created_at                DateTime?
+   701→  updated_at                DateTime?                   @default(now())
+   702→  company_enabled_features  company_enabled_features[]
+   703→  document_package_features document_package_features[]
+   704→  signature_features       signature_features[]
+   705→}
+   706→
+   707→model company_enabled_features {
+   708→  id             BigInt    @id @default(autoincrement())
+   709→  feature_id     BigInt
+   710→  company_id     BigInt
+   711→  is_enabled     Boolean   @default(false)
+   712→  can_be_managed Boolean   @default(false)
+   713→  created_at     DateTime?
+   714→  updated_at     DateTime? @default(now())
+   715→  company        companies @relation(fields: [company_id], references: [id])
+   716→  feature        features  @relation(fields: [feature_id], references: [id])
+   717→
+   718→  @@index([company_id], map: "company_enabled_features_company_id_fkey")
+   719→  @@index([feature_id], map: "company_enabled_features_feature_id_fkey")
+   720→}
+   721→
+   722→model document_package_features {
+   723→  id                         BigInt                   @id @default(autoincrement())
+   724→  document_package_header_id BigInt
+   725→  feature_id                 BigInt
+   726→  status                     Int                      @default(0)
+   727→  created_at                 DateTime?
+   728→  updated_at                 DateTime?                @default(now())
+   729→  document_package           document_packages_header @relation(fields: [document_package_header_id], references: [id])
+   730→  feature                    features                 @relation(fields: [feature_id], references: [id])
+   731→
+   732→  @@index([document_package_header_id], map: "document_package_features_document_package_header_id_fkey")
+   733→  @@index([feature_id], map: "document_package_features_feature_id_fkey")
+   734→}
+   735→
+   736→model document_sign_images {
+   737→  id                         BigInt                    @id @default(autoincrement())
+   738→  document_package_signer_id BigInt
+   739→  user_id                    BigInt
+   740→  type                       String
+   741→  hash                       String
+   742→  image_url                  String
+   743→  created_at                 DateTime?
+   744→  updated_at                 DateTime?                 @default(now())
+   745→  document_packages_signers  document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   746→
+   747→  @@index([document_package_signer_id], map: "document_sign_images_document_package_signer_id_fkey")
+   748→}
+   749→
+   750→model packages_plans {
+   751→  id          BigInt   @id @default(autoincrement())
+   752→  name        String
+   753→  status      String
+   754→  description String
+   755→  created_at  DateTime
+   756→  updated_at  DateTime @default(now())
+   757→  company_packages_assignments company_packages_assignments[]
+   758→
+   759→}
+   760→
+   761→model company_packages_assignments {
+   762→  id                   BigInt                 @id @default(autoincrement())
+   763→  company_id           BigInt
+   764→  package_id           BigInt
+   765→  user_id              BigInt
+   766→  description          String
+   767→  invoice_file         String?
+   768→  units                Int?
+   769→  remaining_units      Int?
+   770→  status               Int                    @default(1)
+   771→  order_date           DateTime?              @db.Date
+   772→  start_date           DateTime?              @db.Date
+   773→  end_date             DateTime?              @db.Date
+   774→  expiration_date      DateTime?              @db.Date
+   775→  created_at           DateTime?
+   776→  updated_at           DateTime?              @default(now())
+   777→  notification_sent    Boolean                @default(false)
+   778→  prev_notification_sent    Boolean                @default(false)
+   779→  company              companies              @relation(fields: [company_id], references: [id])
+   780→  package              packages_plans              @relation(fields: [package_id], references: [id])
+   781→  user                 users                   @relation(fields: [user_id], references: [id])
+   782→  package_transactions package_transactions[]
+   783→
+   784→  @@index([company_id], map: "company_packages_assignments_company_id_fkey")
+   785→}
+   786→
+   787→model package_transactions {
+   788→  id                             BigInt                       @id @default(autoincrement())
+   789→  company_packages_assignment_id BigInt
+   790→  user_id                        BigInt?
+   791→  document_package_signer_id     BigInt?
+   792→  quantity                       Int
+   793→  description                    String?
+   794→  created_at                     DateTime?
+   795→  updated_at                     DateTime?                    @default(now())
+   796→  user                           users?                        @relation(fields: [user_id], references: [id])
+   797→  document_package_signer       document_packages_signers?    @relation(fields: [document_package_signer_id], references: [id])
+   798→  company_packages_assignment    company_packages_assignments @relation(fields: [company_packages_assignment_id], references: [id])
+   799→
+   800→  @@index([company_packages_assignment_id], map: "package_transactions_company_packages_assignment_id_fkey")
+   801→}
+   802→
+   803→model sign_logs {
+   804→  id                         BigInt    @id @default(autoincrement())
+   805→  document_package_signer_id BigInt
+   806→  user_id                    BigInt?
+   807→  comment                    String?   @db.LongText
+   808→  created_at                 DateTime?
+   809→  updated_at                 DateTime? @default(now())
+   810→}
+   811→
+   812→model download_documents_requests {
+   813→  id         BigInt    @id @default(autoincrement())
+   814→  company_id BigInt?
+   815→  user_id    BigInt
+   816→  status     Int       @default(1)
+   817→  email      String?   @db.VarChar(255)
+   818→  comment    String?   @db.LongText
+   819→  created_at DateTime?
+   820→  updated_at DateTime? @default(now())
+   821→  user       users     @relation(fields: [user_id], references: [id])
+   822→
+   823→  @@index([user_id], map: "download_documents_requests_user_id_fkey")
+   824→}
+   825→
+   826→model support_requests {
+   827→  id                BigInt              @id @default(autoincrement())
+   828→  user_id           BigInt?
+   829→  company_id        BigInt?
+   830→  second_phone      String?             @db.VarChar(15)
+   831→  support_channel   Int?
+   832→  support_category  Int?
+   833→  priority          Int?
+   834→  issue_type        Int?
+   835→  status            Int?
+   836→  created_at        DateTime?
+   837→  updated_at        DateTime?           @default(now())
+   838→  company          companies?          @relation(fields: [company_id], references: [id])
+   839→  user              users?              @relation(fields: [user_id], references: [id])
+   840→  support_comments  support_comments[]
+   841→  support_solutions support_solutions[]
+   842→}
+   843→
+   844→model support_comments {
+   845→  id                 BigInt           @id @default(autoincrement())
+   846→  support_request_id BigInt
+   847→  user_id            Int
+   848→  comment            String?          @db.LongText
+   849→  user_type          Int
+   850→  created_at         DateTime?
+   851→  updated_at         DateTime?        @default(now())
+   852→  support_request    support_requests @relation(fields: [support_request_id], references: [id])
+   853→  support_files      support_files[] 
+   854→
+   855→  @@index([support_request_id], map: "support_comments_support_request_id_fkey")
+   856→}
+   857→
+   858→model support_solutions {
+   859→  id                 BigInt           @id @default(autoincrement())
+   860→  support_request_id BigInt
+   861→  user_id            Int?
+   862→  critic_level       Int?
+   863→  description        String           @db.LongText
+   864→  created_at         DateTime?
+   865→  updated_at         DateTime?        @default(now())
+   866→  support_request    support_requests @relation(fields: [support_request_id], references: [id])
+   867→
+   868→  @@index([support_request_id], map: "support_solutions_support_request_id_fkey")
+   869→}
+   870→
+   871→model support_files {
+   872→  id                 BigInt    @id @default(autoincrement())
+   873→  support_comment_id BigInt
+   874→  user_id            Int
+   875→  file_url           String    @db.LongText
+   876→  user_type          Int
+   877→  created_at         DateTime?
+   878→  updated_at         DateTime? @default(now())
+   879→  support_comments   support_comments @relation(fields: [support_comment_id], references: [id])
+   880→}
+   881→
+   882→model support_solutions_files {
+   883→  id                 BigInt    @id @default(autoincrement())
+   884→  support_request_id BigInt
+   885→  user_id            Int?
+   886→  file_url           String    @db.LongText
+   887→  created_at         DateTime?
+   888→  updated_at         DateTime? @default(now())
+   889→}
+   890→
+   891→model company_status_endpoints {
+   892→  id           BigInt    @id @default(autoincrement())
+   893→  company_id   Int
+   894→  endpoint_url String
+   895→  api_key      String
+   896→  data         String?   @db.LongText
+   897→  created_at   DateTime?
+   898→  updated_at   DateTime? @default(now())
+   899→  status       Int
+   900→}
+   901→
+   902→model validation_codes {
+   903→  id                       BigInt                    @id @default(autoincrement())
+   904→  document_signer_id       BigInt
+   905→  user_id                  Int
+   906→  code                     String
+   907→  method                   Int
+   908→  expires_at               DateTime                  @db.Timestamp(0)
+   909→  used                     Int                       @default(0)
+   910→  created_at               DateTime?
+   911→  updated_at               DateTime?                 @default(now())
+   912→  document_packages_signer document_packages_signers @relation(fields: [document_signer_id], references: [id])
+   913→
+   914→  @@index([document_signer_id], map: "validation_codes_document_signer_id_fkey")
+   915→}
+   916→
+   917→model otp_counters {
+   918→  id                 BigInt    @id @default(autoincrement())
+   919→  user_id            Int
+   920→  company_id         BigInt
+   921→  document_signer_id Int
+   922→  count              Int       @default(0)
+   923→  method             Int
+   924→  created_at         DateTime?
+   925→  updated_at         DateTime? @default(now())
+   926→  company           companies @relation(fields: [company_id], references: [id])
+   927→
+   928→  @@unique([user_id, document_signer_id, method])
+   929→}
+   930→
+   931→model company_storage {
+   932→  id                 BigInt    @id @default(autoincrement())
+   933→  company_id         BigInt
+   934→  storage_capacity   Int       @default(3)
+   935→  storage_time_limit Int       @default(30)
+   936→  created_at         DateTime?
+   937→  updated_at         DateTime? @default(now())
+   938→  company            companies @relation(fields: [company_id], references: [id])
+   939→
+   940→  @@index([company_id], map: "company_storage_company_id_fkey")
+   941→}
+   942→
+   943→model signature_rejection_reasons {
+   944→  id                         BigInt                    @id @default(autoincrement())
+   945→  user_id                    BigInt
+   946→  company_id                 Int
+   947→  document_package_signer_id BigInt
+   948→  rejection_reason           String?                   @db.LongText
+   949→  created_at                 DateTime?
+   950→  updated_at                 DateTime?                 @default(now())
+   951→  signature                  document_packages_signers @relation(fields: [document_package_signer_id], references: [id])
+   952→  user                       users                     @relation(fields: [user_id], references: [id])
+   953→
+   954→  @@index([document_package_signer_id], map: "signature_rejection_reasons_document_package_signer_id_fkey")
+   955→  @@index([user_id], map: "signature_rejection_reasons_user_id_fkey")
+   956→}
+   957→
+   958→
+   959→model email_log {
+   960→  id                        Int          @id @default(autoincrement())
+   961→  
+   962→  request_id                BigInt
+   963→  user_id                   BigInt
+   964→  recipient_name            String?
+   965→  recipient_email           String
+   966→  
+   967→  subject                   String
+   968→  from_email                String
+   969→  ses_message_id            String       @unique
+   970→
+   971→  status                    email_status  @default(SENT)
+   972→  event_type                String?
+   973→  
+   974→  sent_at                   DateTime     @default(now())
+   975→  delivered_at              DateTime?
+   976→  opened_at                 DateTime?
+   977→  failed_at                 DateTime?
+   978→  failure_type              String?
+   979→  failure_reason            String?      @db.Text
+   980→  type                      String?   
+   981→
+   982→  sender_ip                 String?
+   983→  ses_outgoing_ip           String?
+   984→  processing_time_seconds   Float?
+   985→  reader_ip                 String?
+   986→  reader_user_agent         String?      @db.Text
+   987→  
+   988→  created_at                DateTime     @default(now())
+   989→  updated_at                DateTime     @updatedAt
+   990→  request document_packages_signers @relation(fields: [request_id], references: [id])
+   991→
+   992→  @@map("email_logs")
+   993→  @@index([request_id])
+   994→  @@index([user_id])
+   995→}
+   996→
+   997→enum email_status {
+   998→  SENT
+   999→  DELIVERED
+  1000→  OPENED
+  1001→  FAILED
+  1002→}
+  1003→
+  1004→model failed_api_requests {
+  1005→  id              BigInt    @id @default(autoincrement())
+  1006→  request_id     BigInt
+  1007→  payload         String    @db.LongText
+  1008→  response_code   Int
+  1009→  response_body   String    @db.LongText
+  1010→  retry_count     Int       @default(0)
+  1011→  status          Int       @default(0)
+  1012→  created_at      DateTime?
+  1013→  updated_at      DateTime? @default(now())
+  1014→}
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

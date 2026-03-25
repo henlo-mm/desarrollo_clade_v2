@@ -1,0 +1,1264 @@
+     1→/**
+     2→ * Campaign Form Component
+     3→ *
+     4→ * Modal form for creating mass message campaigns
+     5→ * Based on Figma design node-id: 20-2464
+     6→ */
+     7→
+     8→import React, { useState, useEffect, useCallback, useMemo } from 'react';
+     9→import { Modal, Button, Form, Row, Col, Table, Alert } from 'react-bootstrap';
+    10→import { X, Send, Trash, FileEarmarkExcel } from 'react-bootstrap-icons';
+    11→import BulkUploadModal from './BulkUploadModal';
+    12→import useLinesStore from '../../store/linesStore';
+    13→import useTemplatesStore from '../../store/templatesStore';
+    14→import templateService from '../../services/templateService';
+    15→import userService from '../../services/userService';
+    16→import { getAuthToken } from '../../services/api';
+    17→import formatWhatsAppText from '../../utils/whatsappFormatter.jsx';
+    18→
+    19→const CampaignForm = ({ show, onHide, onSubmit, initialRecipients = [], loading = false }) => {
+    20→
+    21→  const fetchLines = useLinesStore((state) => state.fetchLines);
+    22→
+    23→  const setTemplates = useTemplatesStore((state) => state.setTemplates);
+    24→  const setLoading = useTemplatesStore((state) => state.setLoading);
+    25→  const setError = useTemplatesStore((state) => state.setError);
+    26→
+    27→  const templates = useTemplatesStore((state) => state.templates);
+    28→
+    29→  const lines = useLinesStore((state) => state.lines); 
+    30→
+    31→  const getApprovedTemplatesByLine = useTemplatesStore(
+    32→    (state) => state.getApprovedTemplatesByLine
+    33→  );
+    34→
+    35→  const [formData, setFormData] = useState({
+    36→    campaignName: '', // NUEVO CAMPO
+    37→    lineId: '',
+    38→    templateId: '',
+    39→    scheduledAt: '',
+    40→    recipients: [],
+    41→    templateVariables: {},
+    42→    headerParams: {},
+    43→    buttonParams: [],
+    44→    assignedUserIds: [],
+    45→    assignToSelf: false
+    46→  });
+    47→
+    48→  const [newRecipient, setNewRecipient] = useState({
+    49→    name: '',
+    50→    phone: ''
+    51→  });
+    52→
+    53→  const [selectedTemplate, setSelectedTemplate] = useState(null);
+    54→  const [showBulkUpload, setShowBulkUpload] = useState(false);
+    55→  const [errors, setErrors] = useState({});
+    56→  const [bodyCharCount, setBodyCharCount] = useState(0);
+    57→
+    58→  const [availableTemplates, setAvailableTemplates] = useState([]);
+    59→  const [availableAgents, setAvailableAgents] = useState([]);
+    60→
+    61→  // Media upload states
+    62→  const [uploadingMedia, setUploadingMedia] = useState(false);
+    63→  const [uploadedMedia, setUploadedMedia] = useState(null);
+    64→  const [mediaUploadError, setMediaUploadError] = useState(null);
+    65→  const [headerCaption, setHeaderCaption] = useState('');
+    66→
+    67→  // Excel variables state - tracks which variables are filled from Excel
+    68→  const [excelVariables, setExcelVariables] = useState([]);
+    69→
+    70→  // Memoize form filled variables to avoid infinite loops in child components
+    71→  const formFilledVariables = useMemo(() => {
+    72→    return Object.entries(formData.templateVariables)
+    73→      .filter(([_, value]) => value && value.trim() !== '')
+    74→      .map(([name]) => name);
+    75→  }, [formData.templateVariables]);
+    76→
+    77→  // Calcular el conteo de caracteres del body con las variables reemplazadas
+    78→  const calculateBodyCharCount = useCallback((template, templateVariables) => {
+    79→    if (!template || !template.content) return 0;
+    80→
+    81→    let finalContent = template.content;
+    82→
+    83→    // Reemplazar cada variable con su valor real
+    84→    if (template.variables && Array.isArray(template.variables)) {
+    85→      template.variables.forEach((variable, index) => {
+    86→        const placeholder = `{{${index + 1}}}`;
+    87→        const realValue = templateVariables[variable.name] || '';
+    88→        finalContent = finalContent.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), realValue);
+    89→      });
+    90→    }
+    91→
+    92→    return finalContent.length;
+    93→  }, []);
+    94→
+    95→  const loadTemplates = useCallback(async () => {
+    96→    if (!setLoading) return; 
+    97→
+    98→    try {
+    99→      setLoading(true);
+   100→      const response = await templateService.getTemplates(); 
+   101→      
+   102→      setTemplates(response.data.templates);
+   103→      if (setError) setError(null);
+   104→
+   105→    } catch (err) {
+   106→      console.error("Error cargando plantillas:", err);
+   107→      if (setError) setError(err.message);
+   108→    } finally {
+   109→      setLoading(false);
+   110→    }
+   111→  }, [setLoading, setTemplates, setError]);
+   112→
+   113→  useEffect(() => {
+   114→    if (show) {
+   115→      fetchLines();
+   116→
+   117→      loadTemplates();
+   118→
+   119→      if (initialRecipients.length > 0) {
+   120→        setFormData(prev => ({
+   121→          ...prev,
+   122→          recipients: initialRecipients
+   123→        }));
+   124→      }
+   125→    } else {
+   126→      // Reset form when modal is closed
+   127→      setFormData({
+   128→        campaignName: '',
+   129→        lineId: '',
+   130→        templateId: '',
+   131→        scheduledAt: '',
+   132→        recipients: [],
+   133→        templateVariables: {},
+   134→        headerParams: {},
+   135→        buttonParams: [],
+   136→        assignedUserIds: [],
+   137→        assignToSelf: false
+   138→      });
+   139→      setNewRecipient({ name: '', phone: '' });
+   140→      setSelectedTemplate(null);
+   141→      setAvailableAgents([]);
+   142→      setErrors({});
+   143→      setUploadedMedia(null);
+   144→      setUploadingMedia(false);
+   145→      setMediaUploadError(null);
+   146→      setHeaderCaption('');
+   147→      setBodyCharCount(0);
+   148→      setExcelVariables([]);
+   149→    }
+   150→    // eslint-disable-next-line react-hooks/exhaustive-deps
+   151→  }, [show, initialRecipients]);
+   152→
+   153→  useEffect(() => {
+   154→    if (formData.lineId) {
+   155→      const numericLineId = parseInt(formData.lineId, 10);
+   156→      const filtered = getApprovedTemplatesByLine(numericLineId);
+   157→      setAvailableTemplates(filtered);
+   158→
+   159→      // Load agents for selected line
+   160→      const loadAgents = async () => {
+   161→        try {
+   162→          const response = await userService.getAgentsByLine(numericLineId);
+   163→          setAvailableAgents(response.data || []);
+   164→        } catch (error) {
+   165→          console.error('Error loading agents:', error);
+   166→          setAvailableAgents([]);
+   167→        }
+   168→      };
+   169→      loadAgents();
+   170→    } else {
+   171→      setAvailableTemplates([]);
+   172→      setAvailableAgents([]);
+   173→    }
+   174→  }, [formData.lineId, getApprovedTemplatesByLine, templates]);
+   175→
+   176→  useEffect(() => {
+   177→    if (formData.templateId) {
+   178→      const template = availableTemplates.find(t => t.id === parseInt(formData.templateId));
+   179→
+   180→      // Initialize template variables
+   181→      if (template) {
+   182→        const vars = {};
+   183→        let variableList = [];
+   184→
+   185→        if (template.variables && typeof template.variables === 'string') {
+   186→          variableList = JSON.parse(template.variables);
+   187→        } else if (Array.isArray(template.variables)) {
+   188→          variableList = template.variables;
+   189→        }
+   190→
+   191→        const templateParsed = { ...template, variables: variableList  };
+   192→
+   193→        setSelectedTemplate(templateParsed);
+   194→
+   195→        variableList.forEach(v => {
+   196→          vars[v.name] = '';
+   197→        });
+   198→
+   199→        // Initialize header params
+   200→        const newHeaderParams = {};
+   201→        if (template.header_type === 'TEXT' && template.header_content?.includes('{{1}}')) {
+   202→          newHeaderParams.text = '';
+   203→        }
+   204→
+   205→        // Initialize button params
+   206→        const buttons = typeof template.buttons === 'string'
+   207→          ? JSON.parse(template.buttons)
+   208→          : template.buttons || [];
+   209→
+   210→        const newButtonParams = [];
+   211→        buttons.forEach((btn, index) => {
+   212→          if (btn.type === 'URL' && btn.url?.includes('{{1}}')) {
+   213→            newButtonParams.push({ index, type: 'url', text: '' });
+   214→          } else if (btn.type === 'COPY_CODE') {
+   215→            newButtonParams.push({ index, type: 'copy_code', code: '' });
+   216→          }
+   217→        });
+   218→
+   219→        // Load header caption from template
+   220→        setHeaderCaption(template.header_caption || '');
+   221→
+   222→        // Clear excel variables when template changes (recipients need to be re-uploaded)
+   223→        setExcelVariables([]);
+   224→
+   225→        setFormData(prev => ({
+   226→          ...prev,
+   227→          templateVariables: vars,
+   228→          headerParams: newHeaderParams,
+   229→          buttonParams: newButtonParams,
+   230→          recipients: [] // Clear recipients when template changes
+   231→        }));
+   232→
+   233→        // Calcular el contador inicial
+   234→        setBodyCharCount(calculateBodyCharCount(templateParsed, vars));
+   235→      }
+   236→    }
+   237→    // eslint-disable-next-line react-hooks/exhaustive-deps
+   238→  }, [formData.templateId]);
+   239→
+   240→  // Recalcular el contador cuando cambian las variables
+   241→  useEffect(() => {
+   242→    if (selectedTemplate) {
+   243→      setBodyCharCount(calculateBodyCharCount(selectedTemplate, formData.templateVariables));
+   244→    }
+   245→  }, [formData.templateVariables, selectedTemplate, calculateBodyCharCount]);
+   246→
+   247→  const handleInputChange = (e) => {
+   248→    const { name, value } = e.target;
+   249→    setFormData(prev => ({ ...prev, [name]: value }));
+   250→    setErrors(prev => ({ ...prev, [name]: null }));
+   251→  };
+   252→
+   253→  const handleVariableChange = (varName, value) => {
+   254→    setFormData(prev => ({
+   255→      ...prev,
+   256→      templateVariables: {
+   257→        ...prev.templateVariables,
+   258→        [varName]: value
+   259→      }
+   260→    }));
+   261→  };
+   262→
+   263→  const fillExampleValues = () => {
+   264→    if (!selectedTemplate || !selectedTemplate.variables) return;
+   265→
+   266→    const exampleValues = { ...formData.templateVariables };
+   267→    selectedTemplate.variables.forEach(variable => {
+   268→      // Only fill variables that are NOT from Excel
+   269→      if (!excelVariables.includes(variable.name)) {
+   270→        exampleValues[variable.name] = variable.example || '';
+   271→      }
+   272→    });
+   273→
+   274→    setFormData(prev => ({
+   275→      ...prev,
+   276→      templateVariables: exampleValues
+   277→    }));
+   278→  };
+   279→
+   280→  const clearVariableValues = () => {
+   281→    if (!selectedTemplate || !selectedTemplate.variables) return;
+   282→
+   283→    const clearedValues = { ...formData.templateVariables };
+   284→    selectedTemplate.variables.forEach(variable => {
+   285→      // Only clear variables that are NOT from Excel
+   286→      if (!excelVariables.includes(variable.name)) {
+   287→        clearedValues[variable.name] = '';
+   288→      }
+   289→    });
+   290→
+   291→    setFormData(prev => ({
+   292→      ...prev,
+   293→      templateVariables: clearedValues
+   294→    }));
+   295→  };
+   296→
+   297→  const handleMediaUpload = async (e) => {
+   298→    const file = e.target.files?.[0];
+   299→    if (!file || !formData.lineId || !selectedTemplate) return;
+   300→
+   301→    setUploadingMedia(true);
+   302→    setMediaUploadError(null);
+   303→
+   304→    try {
+   305→      const formDataUpload = new FormData();
+   306→      formDataUpload.append('file', file);
+   307→      formDataUpload.append('lineId', formData.lineId);
+   308→      formDataUpload.append('mediaType', selectedTemplate.header_type.toLowerCase());
+   309→
+   310→      const apiUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000/api/v1';
+   311→      const token = getAuthToken();
+   312→
+   313→      if (!token) {
+   314→        throw new Error('No está autenticado. Por favor inicie sesión nuevamente.');
+   315→      }
+   316→
+   317→      const response = await fetch(`${apiUrl}/messages/upload-message-media`, {
+   318→        method: 'POST',
+   319→        headers: {
+   320→          'Authorization': `Bearer ${token}`
+   321→        },
+   322→        body: formDataUpload
+   323→      });
+   324→
+   325→      if (!response.ok) {
+   326→        const error = await response.json();
+   327→        throw new Error(error.message || 'Error al subir el archivo');
+   328→      }
+   329→
+   330→      const result = await response.json();
+   331→      setUploadedMedia(result.data);
+   332→
+   333→      // Update headerParams with the uploaded file's public URL and original filename
+   334→      const mediaType = selectedTemplate.header_type.toLowerCase();
+   335→      setFormData(prev => ({
+   336→        ...prev,
+   337→        headerParams: {
+   338→          ...prev.headerParams,
+   339→          [mediaType]: {
+   340→            link: result.data.publicUrl,
+   341→            filename: result.data.originalName // Include original filename
+   342→          }
+   343→        }
+   344→      }));
+   345→
+   346→    } catch (error) {
+   347→      console.error('Error uploading media:', error);
+   348→      setMediaUploadError(error.message);
+   349→    } finally {
+   350→      setUploadingMedia(false);
+   351→      e.target.value = ''; // Reset file input
+   352→    }
+   353→  };
+   354→
+   355→  const handleRemoveMedia = () => {
+   356→    setUploadedMedia(null);
+   357→    const mediaType = selectedTemplate.header_type.toLowerCase();
+   358→    setFormData(prev => ({
+   359→      ...prev,
+   360→      headerParams: {
+   361→        ...prev.headerParams,
+   362→        [mediaType]: undefined
+   363→      }
+   364→    }));
+   365→  };
+   366→
+   367→  const handleAddRecipient = () => {
+   368→    if (!newRecipient.phone.trim()) {
+   369→      setErrors(prev => ({ ...prev, phone: 'Número de teléfono requerido' }));
+   370→      return;
+   371→    }
+   372→
+   373→    // Validate phone format (E.164)
+   374→    const phoneRegex = /^\+[1-9]\d{1,14}$/;
+   375→    if (!phoneRegex.test(newRecipient.phone)) {
+   376→      setErrors(prev => ({
+   377→        ...prev,
+   378→        phone: 'Formato inválido. Use formato internacional: +57 3001234567'
+   379→      }));
+   380→      return;
+   381→    }
+   382→
+   383→    // Check for duplicates
+   384→    if (formData.recipients.some(r => r.phone === newRecipient.phone)) {
+   385→      setErrors(prev => ({ ...prev, phone: 'Este número ya fue agregado' }));
+   386→      return;
+   387→    }
+   388→
+   389→    setFormData(prev => ({
+   390→      ...prev,
+   391→      recipients: [...prev.recipients, { ...newRecipient }]
+   392→    }));
+   393→
+   394→    setNewRecipient({ name: '', phone: '' });
+   395→    setErrors(prev => ({ ...prev, phone: null }));
+   396→  };
+   397→
+   398→  const handleRemoveRecipient = (phone) => {
+   399→    setFormData(prev => ({
+   400→      ...prev,
+   401→      recipients: prev.recipients.filter(r => r.phone !== phone)
+   402→    }));
+   403→  };
+   404→
+   405→  const handleBulkUpload = (recipients, variablesFromExcel = []) => {
+   406→    // Update which variables come from Excel
+   407→    setExcelVariables(variablesFromExcel);
+   408→
+   409→    setFormData(prev => {
+   410→      // Combine existing and new recipients
+   411→      const allRecipients = [...prev.recipients, ...recipients];
+   412→
+   413→      // Remove duplicates based on phone number
+   414→      const uniqueRecipients = [];
+   415→      const seenPhones = new Set();
+   416→
+   417→      for (const recipient of allRecipients) {
+   418→        if (!seenPhones.has(recipient.phone)) {
+   419→          seenPhones.add(recipient.phone);
+   420→          uniqueRecipients.push(recipient);
+   421→        }
+   422→      }
+   423→
+   424→      // Calculate how many duplicates were removed
+   425→      const duplicatesRemoved = allRecipients.length - uniqueRecipients.length;
+   426→
+   427→      // Show notification if duplicates were removed
+   428→      if (duplicatesRemoved > 0) {
+   429→        setErrors(prevErrors => ({
+   430→          ...prevErrors,
+   431→          recipients: `Se eliminaron ${duplicatesRemoved} número(s) duplicado(s)`
+   432→        }));
+   433→        // Clear the error after 5 seconds
+   434→        setTimeout(() => {
+   435→          setErrors(prevErrors => {
+   436→            const newErrors = { ...prevErrors };
+   437→            delete newErrors.recipients;
+   438→            return newErrors;
+   439→          });
+   440→        }, 5000);
+   441→      }
+   442→
+   443→      // Clear manual values for variables that now come from Excel
+   444→      const updatedTemplateVariables = { ...prev.templateVariables };
+   445→      variablesFromExcel.forEach(varName => {
+   446→        updatedTemplateVariables[varName] = ''; // Clear manual value
+   447→      });
+   448→
+   449→      return {
+   450→        ...prev,
+   451→        recipients: uniqueRecipients,
+   452→        templateVariables: updatedTemplateVariables
+   453→      };
+   454→    });
+   455→    setShowBulkUpload(false);
+   456→  };
+   457→
+   458→  const validateForm = () => {
+   459→    const newErrors = {};
+   460→
+   461→    if (!formData.campaignName.trim()) { // NUEVA VALIDACIÓN
+   462→      newErrors.campaignName = 'El nombre de la campaña es obligatorio';
+   463→    }
+   464→
+   465→    if (!formData.lineId) {
+   466→      newErrors.lineId = 'Seleccione una línea de negocio';
+   467→    }
+   468→
+   469→    if (!formData.templateId) {
+   470→      newErrors.templateId = 'Seleccione una plantilla';
+   471→    }
+   472→
+   473→    if (formData.recipients.length === 0) {
+   474→      newErrors.recipients = 'Agregue al menos un receptor';
+   475→    }
+   476→
+   477→    // Validar que el body con variables no exceda 1024 caracteres
+   478→    if (bodyCharCount > 1024) {
+   479→      newErrors.bodyCharCount = 'El contenido con variables excede el límite de 1024 caracteres';
+   480→    }
+   481→
+   482→    // Validate template variables (only those NOT filled from Excel)
+   483→    if (selectedTemplate?.variables) {
+   484→      selectedTemplate.variables.forEach(v => {
+   485→        // Skip validation for variables that come from Excel
+   486→        if (excelVariables.includes(v.name)) {
+   487→          return;
+   488→        }
+   489→        if (!formData.templateVariables[v.name]?.trim()) {
+   490→          newErrors[`var_${v.name}`] = `La variable "${v.name}" es requerida`;
+   491→        }
+   492→      });
+   493→    }
+   494→
+   495→    // Validate header params
+   496→    if (selectedTemplate?.header_type === 'TEXT' && selectedTemplate.header_content?.includes('{{1}}')) {
+   497→      if (!formData.headerParams.text?.trim()) {
+   498→        newErrors.headerParams = 'El parámetro del encabezado es requerido';
+   499→      }
+   500→    } else if (selectedTemplate && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplate.header_type)) {
+   501→      // For media headers, only validate if there's NO default file
+   502→      const hasDefaultMedia = selectedTemplate.header_content && selectedTemplate.header_content.startsWith('http');
+   503→      const mediaType = selectedTemplate.header_type.toLowerCase();
+   504→      const hasCustomMedia = formData.headerParams[mediaType]?.link;
+   505→
+   506→      if (!hasDefaultMedia && !hasCustomMedia) {
+   507→        newErrors.headerParams = `Debe proporcionar una URL para el ${
+   508→          selectedTemplate.header_type === 'IMAGE' ? 'imagen' :
+   509→          selectedTemplate.header_type === 'VIDEO' ? 'video' : 'documento'
+   510→        }`;
+   511→      }
+   512→    }
+   513→
+   514→    // Validate button params
+   515→    if (formData.buttonParams && formData.buttonParams.length > 0) {
+   516→      formData.buttonParams.forEach((btnParam, idx) => {
+   517→        if (btnParam.type === 'url' && !btnParam.text?.trim()) {
+   518→          newErrors[`btn_${idx}`] = 'El parámetro del botón URL es requerido';
+   519→        }
+   520→        if (btnParam.type === 'copy_code' && !btnParam.code?.trim()) {
+   521→          newErrors[`btn_${idx}`] = 'El código del botón es requerido';
+   522→        }
+   523→      });
+   524→    }
+   525→
+   526→    setErrors(newErrors);
+   527→    return Object.keys(newErrors).length === 0;
+   528→  };
+   529→
+   530→  const handleSubmit = () => {
+   531→    if (!validateForm()) {
+   532→      return;
+   533→    }
+   534→
+   535→    // Include header caption if present
+   536→    const submitData = {
+   537→      ...formData,
+   538→      headerCaption: headerCaption || null,
+   539→      excelVariableNames: excelVariables // Include which variables come from Excel
+   540→    };
+   541→
+   542→    // Convert scheduledAt to ISO string with timezone if present
+   543→    // datetime-local returns format: "YYYY-MM-DDThh:mm" without timezone
+   544→    // We need to convert it to ISO format with user's timezone
+   545→    if (submitData.scheduledAt) {
+   546→      // Create a Date object from the datetime-local value
+   547→      // This interprets the date in the user's local timezone
+   548→      const localDate = new Date(submitData.scheduledAt);
+   549→
+   550→      // Convert to ISO string (includes timezone as UTC)
+   551→      submitData.scheduledAt = localDate.toISOString();
+   552→
+   553→      console.log('[CampaignForm] Scheduled date conversion:');
+   554→      console.log('  - Input (local):', formData.scheduledAt);
+   555→      console.log('  - Output (ISO):', submitData.scheduledAt);
+   556→      console.log('  - User timezone offset (minutes):', localDate.getTimezoneOffset());
+   557→    }
+   558→
+   559→    onSubmit(submitData);
+   560→  };
+   561→
+   562→  const handleClose = () => {
+   563→    setFormData({
+   564→      campaignName: '', // RESETEAR CAMPO
+   565→      lineId: '',
+   566→      templateId: '',
+   567→      scheduledAt: '',
+   568→      recipients: [],
+   569→      templateVariables: {},
+   570→      headerParams: {},
+   571→      buttonParams: [],
+   572→      assignedUserIds: [],
+   573→      assignToSelf: false
+   574→    });
+   575→    setNewRecipient({ name: '', phone: '' });
+   576→    setSelectedTemplate(null);
+   577→    setAvailableAgents([]);
+   578→    setErrors({});
+   579→    setUploadedMedia(null);
+   580→    setUploadingMedia(false);
+   581→    setMediaUploadError(null);
+   582→    setHeaderCaption('');
+   583→    setBodyCharCount(0);
+   584→    setExcelVariables([]);
+   585→    onHide();
+   586→  };
+   587→
+   588→  const renderTemplatePreview = () => {
+   589→    if (!selectedTemplate) return null;
+   590→
+   591→    let preview = selectedTemplate.content;
+   592→    Object.keys(formData.templateVariables).forEach(key => {
+   593→      const value = formData.templateVariables[key] || `(${key})`;
+   594→      preview = preview.replace(new RegExp(`{{${key}}}`, 'g'), value);
+   595→    });
+   596→
+   597→    return (
+   598→      <div className="template-preview">
+   599→        <div className="d-flex justify-content-between align-items-center mb-2">
+   600→          <p className="fw-bold text-dark mb-0">Previsualización del texto</p>
+   601→          <small className={bodyCharCount > 1024 ? 'text-danger fw-bold' : bodyCharCount > 950 ? 'text-warning' : 'text-muted'}>
+   602→            {bodyCharCount}/1024 caracteres
+   603→          </small>
+   604→        </div>
+   605→        <div className="text-muted" style={{ whiteSpace: 'pre-wrap' }}>
+   606→         {formatWhatsAppText(preview)}
+   607→        </div>
+   608→        {bodyCharCount > 1024 && (
+   609→          <Alert variant="danger" className="mt-2 py-2">
+   610→            <i className="bi bi-exclamation-triangle me-2"></i>
+   611→            El contenido excede el límite de 1024 caracteres cuando se reemplazan las variables.
+   612→            Por favor, reduce el contenido de las variables.
+   613→          </Alert>
+   614→        )}
+   615→        {errors.bodyCharCount && (
+   616→          <div className="text-danger small mt-1">
+   617→            <i className="bi bi-exclamation-circle me-1"></i>
+   618→            {errors.bodyCharCount}
+   619→          </div>
+   620→        )}
+   621→      </div>
+   622→    );
+   623→  };
+   624→
+   625→  return (
+   626→    <>
+   627→      <Modal show={show} onHide={handleClose} size="lg" scrollable>
+   628→        <Modal.Header className="border-0 pb-0">
+   629→          <Modal.Title className="fs-4 fw-bold">Mensaje masivo</Modal.Title>
+   630→          <Button
+   631→            variant="link"
+   632→            className="text-dark p-0"
+   633→            onClick={handleClose}
+   634→          >
+   635→            <X size={24} />
+   636→          </Button>
+   637→        </Modal.Header>
+   638→
+   639→        <Modal.Body>
+   640→          <Form>
+   641→            {/* NUEVO: Campo de Nombre de Campaña */}
+   642→            <div className="mb-3">
+   643→              <Form.Group>
+   644→                <Form.Label className="fw-bold">
+   645→                  Nombre de la Campaña <span className="text-danger">*</span>
+   646→                </Form.Label>
+   647→                <Form.Control
+   648→                  type="text"
+   649→                  name="campaignName"
+   650→                  placeholder="Ej: Contratación Noviembre"
+   651→                  value={formData.campaignName}
+   652→                  onChange={handleInputChange}
+   653→                  isInvalid={!!errors.campaignName}
+   654→                  maxLength={200}
+   655→                  className="py-2"
+   656→                />
+   657→                <Form.Control.Feedback type="invalid">
+   658→                  {errors.campaignName}
+   659→                </Form.Control.Feedback>
+   660→                <Form.Text className="text-muted">
+   661→                  Identificador único para esta campaña (máx. 200 caracteres)
+   662→                </Form.Text>
+   663→              </Form.Group>
+   664→            </div>
+   665→
+   666→            {/* Line and Schedule Selection */}
+   667→            <Row className="mb-3">
+   668→              <Col md={6}>
+   669→                <Form.Group>
+   670→                  <Form.Select
+   671→                    name="lineId"
+   672→                    value={formData.lineId}
+   673→                    onChange={handleInputChange}
+   674→                    isInvalid={!!errors.lineId}
+   675→                    className="py-2"
+   676→                  >
+   677→                    <option value="">Línea de negocio</option>
+   678→                    {lines.filter(l => l.is_active).map(line => (
+   679→                      <option key={line.id} value={line.id}>
+   680→                        {line.company_name} - {line.phone_number}
+   681→                      </option>
+   682→                    ))}
+   683→                  </Form.Select>
+   684→                  <Form.Control.Feedback type="invalid">
+   685→                    {errors.lineId}
+   686→                  </Form.Control.Feedback>
+   687→                </Form.Group>
+   688→              </Col>
+   689→              <Col md={6}>
+   690→                <Form.Group>
+   691→                  <Form.Control
+   692→                    type="datetime-local"
+   693→                    name="scheduledAt"
+   694→                    value={formData.scheduledAt}
+   695→                    onChange={handleInputChange}
+   696→                    placeholder="Elegir fecha de envío (Opcional)"
+   697→                    className="py-2"
+   698→                  />
+   699→                </Form.Group>
+   700→              </Col>
+   701→            </Row>
+   702→
+   703→            {/* Template Selection */}
+   704→            <div className="mb-3">
+   705→              <p className="fw-bold fs-5 text-dark mb-2">Plantilla</p>
+   706→              <Form.Group>
+   707→                <Form.Select
+   708→                  name="templateId"
+   709→                  value={formData.templateId}
+   710→                  onChange={handleInputChange}
+   711→                  isInvalid={!!errors.templateId}
+   712→                  className="py-2"
+   713→                >
+   714→                  <option value="">Plantilla de mensaje</option>
+   715→                  {availableTemplates.map(template => (
+   716→                    <option key={template.id} value={template.id}>
+   717→                      {template.name}
+   718→                    </option>
+   719→                  ))}
+   720→                </Form.Select>
+   721→                <Form.Control.Feedback type="invalid">
+   722→                  {errors.templateId}
+   723→                </Form.Control.Feedback>
+   724→              </Form.Group>
+   725→            </div>
+   726→
+   727→            {/* Template Preview */}
+   728→            {selectedTemplate && (
+   729→              <div className="mb-3">
+   730→                {renderTemplatePreview()}
+   731→              </div>
+   732→            )}
+   733→
+   734→            {/* Header Parameters */}
+   735→            {selectedTemplate?.header_type === 'TEXT' && selectedTemplate.header_content?.includes('{{1}}') && (
+   736→              <div className="mb-3">
+   737→                <p className="fw-bold text-dark mb-2">Parámetros del encabezado</p>
+   738→                <Alert variant="info" className="py-2">
+   739→                  <small>
+   740→                    Esta plantilla tiene un encabezado con parámetros dinámicos.
+   741→                  </small>
+   742→                </Alert>
+   743→                <Row className="mb-3 align-items-center">
+   744→                  <Col md={4}>
+   745→                    <Form.Label className="mb-0">Texto del encabezado</Form.Label>
+   746→                  </Col>
+   747→                  <Col md={8}>
+   748→                    <Form.Group>
+   749→                      <Form.Control
+   750→                        type="text"
+   751→                        placeholder="Especifica el texto para el encabezado"
+   752→                        value={formData.headerParams.text || ''}
+   753→                        onChange={(e) => setFormData(prev => ({
+   754→                          ...prev,
+   755→                          headerParams: { ...prev.headerParams, text: e.target.value }
+   756→                        }))}
+   757→                        isInvalid={!!errors.headerParams}
+   758→                      />
+   759→                      <Form.Control.Feedback type="invalid">
+   760→                        {errors.headerParams}
+   761→                      </Form.Control.Feedback>
+   762→                    </Form.Group>
+   763→                  </Col>
+   764→                </Row>
+   765→              </div>
+   766→            )}
+   767→
+   768→            {/* Media Header Parameters (IMAGE, VIDEO, DOCUMENT) */}
+   769→            {selectedTemplate && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplate.header_type) && (
+   770→              <div className="mb-3">
+   771→                <p className="fw-bold text-dark mb-2">Encabezado multimedia</p>
+   772→                <Alert variant="info" className="py-2">
+   773→                  <small>
+   774→                    Esta plantilla incluye un {selectedTemplate.header_type === 'IMAGE' ? 'imagen' : selectedTemplate.header_type === 'VIDEO' ? 'video' : 'documento'} en el encabezado.
+   775→                    {selectedTemplate.header_content && selectedTemplate.header_content.startsWith('http')
+   776→                      ? ' Se usará el archivo predeterminado de la plantilla.'
+   777→                      : ' Debes subir un archivo o especificar una URL pública.'}
+   778→                  </small>
+   779→                </Alert>
+   780→
+   781→                {mediaUploadError && (
+   782→                  <Alert variant="danger" className="py-2 mb-2">
+   783→                    {mediaUploadError}
+   784→                  </Alert>
+   785→                )}
+   786→
+   787→                {/* File Upload Section */}
+   788→                {!uploadedMedia && (
+   789→                  <Form.Group className="mb-3">
+   790→                    <Form.Label>Subir archivo</Form.Label>
+   791→                    <Form.Control
+   792→                      type="file"
+   793→                      onChange={handleMediaUpload}
+   794→                      disabled={uploadingMedia || !formData.lineId}
+   795→                      accept={
+   796→                        selectedTemplate.header_type === 'IMAGE' ? 'image/jpeg,image/jpg,image/png' :
+   797→                        selectedTemplate.header_type === 'VIDEO' ? 'video/mp4,video/3gpp,video/quicktime' :
+   798→                        '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip,.rar'
+   799→                      }
+   800→                    />
+   801→                    <Form.Text className="text-muted">
+   802→                      {!formData.lineId && 'Primero seleccione una línea de WhatsApp. '}
+   803→                      {selectedTemplate.header_type === 'IMAGE' && 'Formatos: JPG, PNG (max 5MB)'}
+   804→                      {selectedTemplate.header_type === 'VIDEO' && 'Formatos: MP4, 3GPP, MOV (max 16MB)'}
+   805→                      {selectedTemplate.header_type === 'DOCUMENT' && 'Formatos: PDF, Word, Excel, PowerPoint, TXT, CSV, ZIP, RAR (max 100MB)'}
+   806→                    </Form.Text>
+   807→                    {uploadingMedia && (
+   808→                      <div className="d-flex align-items-center mt-2">
+   809→                        <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+   810→                        <span>Subiendo archivo...</span>
+   811→                      </div>
+   812→                    )}
+   813→                  </Form.Group>
+   814→                )}
+   815→
+   816→                {/* Uploaded File Display */}
+   817→                {uploadedMedia && (
+   818→                  <Alert variant="success" className="py-2 mb-3">
+   819→                    <div className="d-flex justify-content-between align-items-center">
+   820→                      <div>
+   821→                        <i className="bi bi-check-circle me-2"></i>
+   822→                        <strong>{uploadedMedia.originalName}</strong>
+   823→                        <small className="text-muted ms-2">
+   824→                          ({(uploadedMedia.size / 1024 / 1024).toFixed(2)} MB)
+   825→                        </small>
+   826→                      </div>
+   827→                      <Button
+   828→                        variant="link"
+   829→                        className="text-danger p-0"
+   830→                        onClick={handleRemoveMedia}
+   831→                      >
+   832→                        <i className="bi bi-trash"></i>
+   833→                      </Button>
+   834→                    </div>
+   835→                  </Alert>
+   836→                )}
+   837→
+   838→                {/* Manual URL Input */}
+   839→                {!uploadedMedia && (
+   840→                  <>
+   841→                    <Form.Text className="text-muted d-block mb-2">
+   842→                      O ingresa manualmente una URL pública:
+   843→                    </Form.Text>
+   844→                    <Form.Group className="mb-3">
+   845→                      <Form.Control
+   846→                        type="url"
+   847→                        placeholder={`https://ejemplo.com/archivo.${selectedTemplate.header_type === 'IMAGE' ? 'jpg' : selectedTemplate.header_type === 'VIDEO' ? 'mp4' : 'pdf'}`}
+   848→                        value={
+   849→                          formData.headerParams[selectedTemplate.header_type.toLowerCase()]?.link || ''
+   850→                        }
+   851→                        onChange={(e) => {
+   852→                          const mediaType = selectedTemplate.header_type.toLowerCase();
+   853→                          setFormData(prev => ({
+   854→                            ...prev,
+   855→                            headerParams: {
+   856→                              ...prev.headerParams,
+   857→                              [mediaType]: e.target.value.trim() ? { link: e.target.value.trim() } : undefined
+   858→                            }
+   859→                          }));
+   860→                        }}
+   861→                        isInvalid={!!errors.headerParams}
+   862→                        disabled={uploadingMedia}
+   863→                      />
+   864→                      <Form.Control.Feedback type="invalid">
+   865→                        {errors.headerParams}
+   866→                      </Form.Control.Feedback>
+   867→                      <Form.Text className="text-muted">
+   868→                        {selectedTemplate.header_content && selectedTemplate.header_content.startsWith('http')
+   869→                          ? 'Dejar vacío para usar el archivo predeterminado de la plantilla'
+   870→                          : 'Proporciona una URL pública accesible'}
+   871→                      </Form.Text>
+   872→                    </Form.Group>
+   873→                  </>
+   874→                )}
+   875→
+   876→                {/* Caption/Title Field */}
+   877→                <Form.Group className="mb-3">
+   878→                  <Form.Label>
+   879→                    {selectedTemplate.header_type === 'DOCUMENT' ? 'Título del documento' : 'Descripción'} (opcional)
+   880→                  </Form.Label>
+   881→                  <Form.Control
+   882→                    type="text"
+   883→                    value={headerCaption}
+   884→                    onChange={(e) => setHeaderCaption(e.target.value)}
+   885→                    placeholder={
+   886→                      selectedTemplate.header_type === 'DOCUMENT'
+   887→                        ? 'Ej: Contrato de prestación de servicios'
+   888→                        : `Descripción para la ${selectedTemplate.header_type === 'IMAGE' ? 'imagen' : 'video'}`
+   889→                    }
+   890→                    maxLength={1024}
+   891→                  />
+   892→                  <Form.Text className="text-muted">
+   893→                    {headerCaption && headerCaption === selectedTemplate.header_caption
+   894→                      ? 'Usando el título/descripción de la plantilla'
+   895→                      : 'Este título/descripción aparecerá junto al archivo en WhatsApp'}
+   896→                  </Form.Text>
+   897→                </Form.Group>
+   898→              </div>
+   899→            )}
+   900→
+   901→            {/* Template Variables */}
+   902→            {selectedTemplate?.variables && selectedTemplate.variables.length > 0 && (
+   903→              <div className="mb-3">
+   904→                <div className="d-flex justify-content-between align-items-center mb-2">
+   905→                  <p className="fw-bold text-dark mb-0">Variables del cuerpo</p>
+   906→                  {/* Only show buttons if there are manual variables to fill */}
+   907→                  {selectedTemplate.variables.some(v => !excelVariables.includes(v.name)) && (
+   908→                    <div>
+   909→                      <Button
+   910→                        variant="outline-secondary"
+   911→                        size="sm"
+   912→                        onClick={fillExampleValues}
+   913→                        className="me-2"
+   914→                      >
+   915→                        <i className="bi bi-magic me-1"></i>
+   916→                        Llenar con ejemplos
+   917→                      </Button>
+   918→                      <Button
+   919→                        variant="outline-danger"
+   920→                        size="sm"
+   921→                        onClick={clearVariableValues}
+   922→                      >
+   923→                        <i className="bi bi-x-circle me-1"></i>
+   924→                        Limpiar
+   925→                      </Button>
+   926→                    </div>
+   927→                  )}
+   928→                </div>
+   929→
+   930→                {/* Show info about Excel variables */}
+   931→                {excelVariables.length > 0 && (
+   932→                  <Alert variant="success" className="py-2 mb-2">
+   933→                    <small>
+   934→                      <i className="bi bi-file-earmark-excel me-1"></i>
+   935→                      <strong>{excelVariables.length} variable(s)</strong> se completarán desde el Excel:
+   936→                      {' '}{excelVariables.join(', ')}
+   937→                    </small>
+   938→                  </Alert>
+   939→                )}
+   940→
+   941→                {/* Show info about manual variables only if there are some */}
+   942→                {selectedTemplate.variables.filter(v => !excelVariables.includes(v.name)).length > 0 && (
+   943→                  <Alert variant="warning" className="py-2">
+   944→                    <small>
+   945→                      {excelVariables.length > 0 ? (
+   946→                        <>
+   947→                          Las siguientes {selectedTemplate.variables.filter(v => !excelVariables.includes(v.name)).length} variable(s)
+   948→                          deben completarse manualmente (valor global para todos los receptores).
+   949→                        </>
+   950→                      ) : (
+   951→                        <>
+   952→                          Se han identificado {selectedTemplate.variables.length} variables.
+   953→                          Especifica el valor correspondiente a cada una de ellas.
+   954→                          Ejemplo: Cargo: Diseñador.
+   955→                        </>
+   956→                      )}
+   957→                    </small>
+   958→                  </Alert>
+   959→                )}
+   960→
+   961→                {/* All variables come from Excel */}
+   962→                {excelVariables.length > 0 && selectedTemplate.variables.every(v => excelVariables.includes(v.name)) && (
+   963→                  <Alert variant="info" className="py-2">
+   964→                    <small>
+   965→                      Todas las variables se completarán desde el archivo Excel cargado.
+   966→                      No es necesario ingresar valores manuales.
+   967→                    </small>
+   968→                  </Alert>
+   969→                )}
+   970→
+   971→                {/* Show all variables - disable those that come from Excel */}
+   972→                {selectedTemplate.variables.map(variable => {
+   973→                  const isFromExcel = excelVariables.includes(variable.name);
+   974→                  return (
+   975→                    <Row key={variable.name} className="mb-3 align-items-center">
+   976→                      <Col md={4}>
+   977→                        <Form.Label className={`mb-0 ${isFromExcel ? 'text-muted' : ''}`}>
+   978→                          {variable.name}
+   979→                          {isFromExcel && (
+   980→                            <span className="text-success ms-2" style={{ fontSize: '0.8em' }}>
+   981→                              <i className="bi bi-file-earmark-excel me-1"></i>
+   982→                              Excel
+   983→                            </span>
+   984→                          )}
+   985→                        </Form.Label>
+   986→                      </Col>
+   987→                      <Col md={8}>
+   988→                        <Form.Group>
+   989→                          <Form.Control
+   990→                            type="text"
+   991→                            placeholder={
+   992→                              isFromExcel
+   993→                                ? 'Valor individual por receptor (desde Excel)'
+   994→                                : variable.example
+   995→                                  ? `Ej: ${variable.example}`
+   996→                                  : `Especifica ${variable.name.toLowerCase()}`
+   997→                            }
+   998→                            value={isFromExcel ? '' : (formData.templateVariables[variable.name] || '')}
+   999→                            onChange={(e) => handleVariableChange(variable.name, e.target.value)}
+  1000→                            isInvalid={!!errors[`var_${variable.name}`]}
+  1001→                            disabled={isFromExcel}
+  1002→                            className={isFromExcel ? 'bg-light' : ''}
+  1003→                          />
+  1004→                          <Form.Control.Feedback type="invalid">
+  1005→                            {errors[`var_${variable.name}`]}
+  1006→                          </Form.Control.Feedback>
+  1007→                        </Form.Group>
+  1008→                      </Col>
+  1009→                    </Row>
+  1010→                  );
+  1011→                })}
+  1012→              </div>
+  1013→            )}
+  1014→
+  1015→            {/* Button Parameters */}
+  1016→            {formData.buttonParams && formData.buttonParams.length > 0 && (
+  1017→              <div className="mb-3">
+  1018→                <p className="fw-bold text-dark mb-2">Parámetros de botones</p>
+  1019→                <Alert variant="info" className="py-2">
+  1020→                  <small>
+  1021→                    Esta plantilla tiene botones con parámetros dinámicos.
+  1022→                  </small>
+  1023→                </Alert>
+  1024→                {formData.buttonParams.map((btnParam, idx) => (
+  1025→                  <Row key={idx} className="mb-3 align-items-center">
+  1026→                    <Col md={4}>
+  1027→                      <Form.Label className="mb-0">
+  1028→                        {btnParam.type === 'url' ? 'Sufijo URL dinámica' : 'Código del botón'}
+  1029→                      </Form.Label>
+  1030→                    </Col>
+  1031→                    <Col md={8}>
+  1032→                      <Form.Group>
+  1033→                        <Form.Control
+  1034→                          type="text"
+  1035→                          placeholder={btnParam.type === 'url' ? 'Ej: parametro-dinamico' : 'Ej: CODIGO123'}
+  1036→                          value={btnParam.type === 'url' ? btnParam.text : btnParam.code}
+  1037→                          onChange={(e) => {
+  1038→                            const newButtonParams = [...formData.buttonParams];
+  1039→                            if (btnParam.type === 'url') {
+  1040→                              newButtonParams[idx] = { ...btnParam, text: e.target.value };
+  1041→                            } else {
+  1042→                              newButtonParams[idx] = { ...btnParam, code: e.target.value };
+  1043→                            }
+  1044→                            setFormData(prev => ({ ...prev, buttonParams: newButtonParams }));
+  1045→                          }}
+  1046→                          isInvalid={!!errors[`btn_${idx}`]}
+  1047→                        />
+  1048→                        <Form.Control.Feedback type="invalid">
+  1049→                          {errors[`btn_${idx}`]}
+  1050→                        </Form.Control.Feedback>
+  1051→                      </Form.Group>
+  1052→                    </Col>
+  1053→                  </Row>
+  1054→                ))}
+  1055→              </div>
+  1056→            )}
+  1057→
+  1058→            {/* Agent Assignment Section */}
+  1059→            <div className="mb-3">
+  1060→              <p className="fw-bold fs-5 text-dark mb-2">Asignación de agentes</p>
+  1061→              <Alert variant="info" className="py-2">
+  1062→                <small>
+  1063→                  Asigna uno o más agentes para recibir las respuestas de esta campaña. Si no asignas ninguno, todos los agentes con acceso a la línea recibirán las respuestas.
+  1064→                </small>
+  1065→              </Alert>
+  1066→              <Row className="mb-3">
+  1067→                <Col md={12}>
+  1068→                  <Form.Group>
+  1069→                    <Form.Check
+  1070→                      type="checkbox"
+  1071→                      id="assignToSelf"
+  1072→                      label="Asignarme a mí mismo"
+  1073→                      checked={formData.assignToSelf}
+  1074→                      onChange={(e) => {
+  1075→                        const checked = e.target.checked;
+  1076→                        setFormData(prev => ({
+  1077→                          ...prev,
+  1078→                          assignToSelf: checked,
+  1079→                          assignedUserIds: checked ? [] : prev.assignedUserIds
+  1080→                        }));
+  1081→                      }}
+  1082→                      className="mb-2"
+  1083→                    />
+  1084→                  </Form.Group>
+  1085→                </Col>
+  1086→                {!formData.assignToSelf && (
+  1087→                  <Col md={12}>
+  1088→                    <Form.Group>
+  1089→                      <Form.Label>Agentes (puedes seleccionar varios)</Form.Label>
+  1090→                      <div className="border rounded p-2" style={{ maxHeight: '200px', overflowY: 'auto' }}>
+  1091→                        {availableAgents.length === 0 ? (
+  1092→                          <small className="text-muted">No hay agentes disponibles para esta línea</small>
+  1093→                        ) : (
+  1094→                          availableAgents.map(agent => (
+  1095→                            <Form.Check
+  1096→                              key={agent.id}
+  1097→                              type="checkbox"
+  1098→                              id={`campaign-agent-${agent.id}`}
+  1099→                              label={`${agent.name} (${agent.email})`}
+  1100→                              checked={formData.assignedUserIds.includes(agent.id)}
+  1101→                              onChange={(e) => {
+  1102→                                if (e.target.checked) {
+  1103→                                  setFormData(prev => ({
+  1104→                                    ...prev,
+  1105→                                    assignedUserIds: [...prev.assignedUserIds, agent.id]
+  1106→                                  }));
+  1107→                                } else {
+  1108→                                  setFormData(prev => ({
+  1109→                                    ...prev,
+  1110→                                    assignedUserIds: prev.assignedUserIds.filter(id => id !== agent.id)
+  1111→                                  }));
+  1112→                                }
+  1113→                              }}
+  1114→                              disabled={formData.assignToSelf}
+  1115→                              className="mb-2"
+  1116→                            />
+  1117→                          ))
+  1118→                        )}
+  1119→                      </div>
+  1120→                      <Form.Text className="text-muted">
+  1121→                        {formData.assignedUserIds.length > 0
+  1122→                          ? `${formData.assignedUserIds.length} agente(s) seleccionado(s)`
+  1123→                          : 'Si no seleccionas ninguno, todos los agentes recibirán las respuestas'
+  1124→                        }
+  1125→                      </Form.Text>
+  1126→                    </Form.Group>
+  1127→                  </Col>
+  1128→                )}
+  1129→              </Row>
+  1130→            </div>
+  1131→
+  1132→            {/* Add Recipients Section */}
+  1133→            <div className="mb-3">
+  1134→              <div className="d-flex justify-content-between align-items-center mb-2">
+  1135→                <p className="fw-bold fs-5 text-dark mb-0">Agregar receptores</p>
+  1136→                <Button
+  1137→                  variant="outline-primary"
+  1138→                  size="sm"
+  1139→                  onClick={() => setShowBulkUpload(true)}
+  1140→                >
+  1141→                  <FileEarmarkExcel className="me-2" />
+  1142→                  Carga masiva
+  1143→                </Button>
+  1144→              </div>
+  1145→
+  1146→              <Row className="mb-2">
+  1147→                <Col md={5}>
+  1148→                  <Form.Control
+  1149→                    type="text"
+  1150→                    placeholder="Nombre (Opcional)"
+  1151→                    value={newRecipient.name}
+  1152→                    onChange={(e) => setNewRecipient(prev => ({ ...prev, name: e.target.value }))}
+  1153→                  />
+  1154→                </Col>
+  1155→                <Col md={5}>
+  1156→                  <Form.Control
+  1157→                    type="text"
+  1158→                    placeholder="Número de teléfono"
+  1159→                    value={newRecipient.phone}
+  1160→                    onChange={(e) => setNewRecipient(prev => ({ ...prev, phone: e.target.value }))}
+  1161→                    isInvalid={!!errors.phone}
+  1162→                  />
+  1163→                  <Form.Control.Feedback type="invalid">
+  1164→                    {errors.phone}
+  1165→                  </Form.Control.Feedback>
+  1166→                </Col>
+  1167→                <Col md={2}>
+  1168→                  <Button
+  1169→                    variant="warning"
+  1170→                    className="w-100"
+  1171→                    onClick={handleAddRecipient}
+  1172→                  >
+  1173→                    Agregar
+  1174→                  </Button>
+  1175→                </Col>
+  1176→              </Row>
+  1177→            </div>
+  1178→
+  1179→            {/* Recipients Table */}
+  1180→            {formData.recipients.length > 0 && (
+  1181→              <div className="mb-3">
+  1182→                <div className="table-responsive">
+  1183→                  <Table striped bordered hover size="sm">
+  1184→                  <thead className="bg-light">
+  1185→                    <tr>
+  1186→                      <th>Nombre del receptor</th>
+  1187→                      <th>Número telefónico</th>
+  1188→                      <th>Eliminar</th>
+  1189→                    </tr>
+  1190→                  </thead>
+  1191→                  <tbody>
+  1192→                    {formData.recipients.map((recipient, index) => (
+  1193→                      <tr key={index}>
+  1194→                        <td>{recipient.name || '-'}</td>
+  1195→                        <td>{recipient.phone}</td>
+  1196→                        <td className="text-center">
+  1197→                          <Button
+  1198→                            variant="link"
+  1199→                            size="sm"
+  1200→                            className="text-danger p-0"
+  1201→                            onClick={() => handleRemoveRecipient(recipient.phone)}
+  1202→                          >
+  1203→                            <Trash size={18} />
+  1204→                          </Button>
+  1205→                        </td>
+  1206→                      </tr>
+  1207→                    ))}
+  1208→                  </tbody>
+  1209→                </Table>
+  1210→                </div>
+  1211→                <small className="text-muted">
+  1212→                  Total de receptores: {formData.recipients.length}
+  1213→                </small>
+  1214→              </div>
+  1215→            )}
+  1216→
+  1217→            {errors.recipients && (
+  1218→              <Alert
+  1219→                variant={errors.recipients.includes('duplicado') ? 'info' : 'danger'}
+  1220→                className="py-2"
+  1221→              >
+  1222→                {errors.recipients}
+  1223→              </Alert>
+  1224→            )}
+  1225→          </Form>
+  1226→        </Modal.Body>
+  1227→
+  1228→        <Modal.Footer className="border-0">
+  1229→          <Button variant="outline-dark" onClick={handleClose} disabled={loading}>
+  1230→            Cancelar
+  1231→          </Button>
+  1232→          <Button variant="warning" onClick={handleSubmit} disabled={loading}>
+  1233→            {loading ? (
+  1234→              <>
+  1235→                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+  1236→                Enviando...
+  1237→              </>
+  1238→            ) : (
+  1239→              <>
+  1240→                <Send className="me-2" size={16} />
+  1241→                Enviar mensaje masivo
+  1242→              </>
+  1243→            )}
+  1244→          </Button>
+  1245→        </Modal.Footer>
+  1246→      </Modal>
+  1247→
+  1248→      <BulkUploadModal
+  1249→        show={showBulkUpload}
+  1250→        onHide={() => setShowBulkUpload(false)}
+  1251→        onUpload={handleBulkUpload}
+  1252→        selectedTemplate={selectedTemplate}
+  1253→        formFilledVariables={formFilledVariables}
+  1254→      />
+  1255→    </>
+  1256→  );
+  1257→};
+  1258→
+  1259→export default CampaignForm;
+  1260→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

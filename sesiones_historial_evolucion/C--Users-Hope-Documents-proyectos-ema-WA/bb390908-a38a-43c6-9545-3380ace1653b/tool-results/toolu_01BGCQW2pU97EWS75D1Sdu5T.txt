@@ -1,0 +1,1277 @@
+     1→/**
+     2→ * Mass Campaign Service
+     3→ *
+     4→ * Handles mass message sending campaigns with bulk recipient processing
+     5→ * Integrates with MessageQueueService for rate-limited delivery
+     6→ *
+     7→ * Features:
+     8→ * - Campaign creation and management
+     9→ * - Bulk recipient processing
+    10→ * - Progress tracking
+    11→ * - Scheduled sending
+    12→ * - Campaign cancellation
+    13→ */
+    14→
+    15→import { messageQueueService } from './MessageQueueService.js';
+    16→import Message from '../models/sequelize/Message.js';
+    17→import MessageTemplate from '../models/sequelize/MessageTemplate.js';
+    18→import PhoneLine from '../models/sequelize/PhoneLine.js';
+    19→import WhatsAppLine from '../models/sequelize/WhatsAppLine.js';
+    20→import Lead from '../models/sequelize/Lead.js';
+    21→import ConversationAssignment from '../models/sequelize/ConversationAssignment.js';
+    22→import PhoneLineUserAssignment from '../models/sequelize/PhoneLineUserAssignment.js';
+    23→import User from '../models/sequelize/User.js';
+    24→import SocketService from './SocketService.js';
+    25→import sequelize from '../config/sequelize.js';
+    26→import { AppError } from '../middleware/errorHandler.js';
+    27→import { Op } from 'sequelize';
+    28→
+    29→/**
+    30→ * Mass Campaign Service Class
+    31→ */
+    32→class MassCampaignService {
+    33→  constructor() {
+    34→    // In-memory campaign tracking (use database in production)
+    35→    this.campaigns = new Map();
+    36→    this.campaignIdCounter = 1;
+    37→    this.initialized = false;
+    38→  }
+    39→
+    40→  /**
+    41→   * Initialize service and recover pending scheduled campaigns
+    42→   * Call this when server starts
+    43→   */
+    44→  async initialize() {
+    45→    if (this.initialized) {
+    46→      console.log('[MassCampaignService] Already initialized');
+    47→      return;
+    48→    }
+    49→
+    50→    console.log('[MassCampaignService] Initializing and recovering scheduled campaigns...');
+    51→
+    52→    try {
+    53→      // Find all scheduled campaigns (placeholders that haven't been processed yet)
+    54→      const scheduledCampaigns = await Message.findAll({
+    55→        where: {
+    56→          phone_number: 'SCHEDULED_CAMPAIGN',
+    57→          is_mass_campaign: true,
+    58→          status: 'pending'
+    59→        }
+    60→      });
+    61→
+    62→      console.log(`[MassCampaignService] Found ${scheduledCampaigns.length} scheduled campaign(s) to recover`);
+    63→
+    64→      for (const placeholder of scheduledCampaigns) {
+    65→        const campaignId = placeholder.campaign_id;
+    66→        const scheduledAt = new Date(placeholder.scheduled_at);
+    67→        const now = new Date();
+    68→
+    69→        console.log(`[MassCampaignService] Recovering campaign ${campaignId}, scheduled for ${scheduledAt.toISOString()}`);
+    70→
+    71→        // Check if scheduled time has passed
+    72→        if (scheduledAt <= now) {
+    73→          // Execute immediately
+    74→          console.log(`[MassCampaignService] Campaign ${campaignId} is overdue, executing now`);
+    75→          this.processCampaign(campaignId);
+    76→        } else {
+    77→          // Re-schedule with setTimeout
+    78→          const delay = scheduledAt.getTime() - now.getTime();
+    79→          console.log(`[MassCampaignService] Re-scheduling campaign ${campaignId} to execute in ${(delay/60000).toFixed(2)} minutes`);
+    80→
+    81→          setTimeout(() => {
+    82→            console.log(`[MassCampaign] Executing recovered campaign ${campaignId} NOW`);
+    83→            this.processCampaign(campaignId);
+    84→          }, delay);
+    85→        }
+    86→      }
+    87→
+    88→      this.initialized = true;
+    89→      console.log('[MassCampaignService] Initialization complete');
+    90→    } catch (error) {
+    91→      console.error('[MassCampaignService] Error during initialization:', error);
+    92→    }
+    93→  }
+    94→
+    95→  /**
+    96→   * Create a new mass campaign
+    97→   *
+    98→   * @param {Object} campaignData - Campaign configuration
+    99→   * @param {number} campaignData.lineId - WhatsApp line ID
+   100→   * @param {number} campaignData.templateId - Message template ID
+   101→   * @param {Array<Object>} campaignData.recipients - List of recipients [{phone, name, variables}]
+   102→   * @param {Object} campaignData.templateVariables - Template variables
+   103→   * @param {Object} campaignData.headerParams - Header parameters (text or media)
+   104→   * @param {Array} campaignData.buttonParams - Button parameters for dynamic buttons
+   105→   * @param {Date} campaignData.scheduledAt - Scheduled send time (optional)
+   106→   * @param {number} campaignData.userId - User creating the campaign
+   107→   * @param {Array<number>} campaignData.assignedUserIds - Array of agent or admin IDs to assign campaign responses to (optional)
+   108→   * @param {boolean} campaignData.assignToSelf - If true, assign to the user creating the campaign
+   109→   * @returns {Promise<Object>} Campaign object
+   110→   */
+   111→  async createCampaign(campaignData) {
+   112→    const {
+   113→      campaignName,
+   114→      lineId,
+   115→      templateId,
+   116→      recipients,
+   117→      templateVariables,
+   118→      headerParams,
+   119→      headerCaption,
+   120→      buttonParams,
+   121→      scheduledAt,
+   122→      userId,
+   123→      assignedUserIds,
+   124→      assignToSelf
+   125→    } = campaignData;
+   126→      console.log('[MessageService] Saving outgoing message for user_id:', campaignData);
+   127→
+   128→    // Validate inputs
+   129→    if (!lineId || !templateId || !recipients || recipients.length === 0) {
+   130→      throw new AppError('Missing required campaign data', 400);
+   131→    }
+   132→
+   133→    // Verify line exists and is active
+   134→    const line = await PhoneLine.findByPk(lineId);
+   135→    if (!line || !line.is_active) {
+   136→      throw new AppError('WhatsApp line not found or inactive', 404);
+   137→    }
+   138→
+   139→    // Find corresponding WhatsAppLine for message creation (Message model uses line_id)
+   140→    const whatsappLine = await WhatsAppLine.findOne({
+   141→      where: { phone_number: line.phone_number, is_active: true }
+   142→    });
+   143→    
+   144→    if (!whatsappLine) {
+   145→      throw new AppError('Corresponding WhatsApp line not found for message sending', 404);
+   146→    }
+   147→
+   148→    // Verify template exists and is approved
+   149→    const template = await MessageTemplate.findByPk(templateId);
+   150→    if (!template) {
+   151→      throw new AppError('Message template not found', 404);
+   152→    }
+   153→
+   154→    if (template.status !== 'approved') {
+   155→      throw new AppError('Template must be approved before use', 400);
+   156→    }
+   157→
+   158→    // Determine assigned user IDs (supports multiple agents/admins)
+   159→    let finalAssignedUserIds = [];
+   160→    if (assignToSelf) {
+   161→      finalAssignedUserIds = [userId];
+   162→    } else if (assignedUserIds && Array.isArray(assignedUserIds) && assignedUserIds.length > 0) {
+   163→      finalAssignedUserIds = assignedUserIds;
+   164→    }
+   165→
+   166→    // If there are assigned users, validate they all have access to the line
+   167→    if (finalAssignedUserIds.length > 0) {
+   168→      for (const assignedUserId of finalAssignedUserIds) {
+   169→        const assignedUser = await User.findByPk(assignedUserId, {
+   170→          include: ['role']
+   171→        });
+   172→
+   173→        if (!assignedUser || !assignedUser.is_active) {
+   174→          throw new AppError(`Assigned user ${assignedUserId} not found or inactive`, 400);
+   175→        }
+   176→
+   177→        if (assignedUser.role.role_name !== 'agent' && assignedUser.role.role_name !== 'admin' && assignedUser.role.role_name !== 'manager') {
+   178→          throw new AppError(`User ${assignedUserId} must be an agent or admin`, 400);
+   179→        }
+   180→
+   181→        // Verify user has access to this line
+   182→        const lineAssignment = await PhoneLineUserAssignment.findOne({
+   183→          where: {
+   184→            user_id: assignedUserId,
+   185→            phone_line_id: lineId,
+   186→          },
+   187→        });
+   188→
+   189→        if (!lineAssignment) {
+   190→          throw new AppError(`User ${assignedUserId} does not have access to this line`, 400);
+   191→        }
+   192→      }
+   193→    }
+   194→
+   195→    // Validate recipients phone numbers and remove duplicates
+   196→    const validRecipients = [];
+   197→    const invalidRecipients = [];
+   198→    const seenPhones = new Set();
+   199→    let duplicatesCount = 0;
+   200→
+   201→    for (const recipient of recipients) {
+   202→      if (this.isValidPhoneNumber(recipient.phone)) {
+   203→        const normalizedPhone = this.normalizePhoneNumber(recipient.phone);
+   204→
+   205→        // Check for duplicates
+   206→        if (!seenPhones.has(normalizedPhone)) {
+   207→          seenPhones.add(normalizedPhone);
+   208→          validRecipients.push({
+   209→            phone: normalizedPhone,
+   210→            name: recipient.name || null,
+   211→            variables: recipient.variables || {}
+   212→          });
+   213→        } else {
+   214→          duplicatesCount++;
+   215→        }
+   216→      } else {
+   217→        invalidRecipients.push(recipient.phone);
+   218→      }
+   219→    }
+   220→
+   221→    if (validRecipients.length === 0) {
+   222→      throw new AppError('No valid recipients found', 400);
+   223→    }
+   224→
+   225→    // Log warning if duplicates were found
+   226→    if (duplicatesCount > 0) {
+   227→      console.log(`[MassCampaignService] Removed ${duplicatesCount} duplicate recipient(s) for campaign`);
+   228→    }
+   229→
+   230→    // Create campaign object
+   231→    const campaignId = `campaign_${Date.now()}_${this.campaignIdCounter++}`;
+   232→    const campaign = {
+   233→      id: campaignId,
+   234→      name: campaignName,
+   235→      lineId,
+   236→      whatsappLineId: whatsappLine.id,
+   237→      templateId,
+   238→      templateName: template.name,
+   239→      userId,
+   240→      assignedUserIds: finalAssignedUserIds, // Array of assigned agent/admin IDs
+   241→      recipients: validRecipients,
+   242→      invalidRecipients,
+   243→      templateVariables: templateVariables || {},
+   244→      headerParams: headerParams || {},
+   245→      headerCaption: headerCaption || null,
+   246→      buttonParams: buttonParams || [],
+   247→      scheduledAt: scheduledAt || null,
+   248→      status: scheduledAt ? 'scheduled' : 'processing',
+   249→      totalRecipients: validRecipients.length,
+   250→      sentCount: 0,
+   251→      failedCount: 0,
+   252→      pendingCount: validRecipients.length,
+   253→      createdAt: new Date(),
+   254→      startedAt: null,
+   255→      completedAt: null,
+   256→      messages: [] // Track message IDs
+   257→    };
+   258→
+   259→    // Store campaign in memory
+   260→    this.campaigns.set(campaignId, campaign);
+   261→
+   262→    // Debug: Verify campaign was stored correctly
+   263→    const storedCampaign = this.campaigns.get(campaignId);
+   264→    console.log(`[MassCampaign] Campaign stored in memory:`, {
+   265→      id: storedCampaign?.id,
+   266→      templateId: storedCampaign?.templateId,
+   267→      totalRecipients: storedCampaign?.totalRecipients,
+   268→      hasRecipients: !!storedCampaign?.recipients,
+   269→      recipientsCount: storedCampaign?.recipients?.length
+   270→    });
+   271→
+   272→    // If not scheduled, start sending immediately
+   273→    if (!scheduledAt) {
+   274→      this.processCampaign(campaignId);
+   275→    } else {
+   276→      // Schedule campaign processing
+   277→      // Parse scheduledAt to UTC timestamp to ensure proper timezone handling
+   278→      const scheduledTime = new Date(scheduledAt).getTime();
+   279→      const now = Date.now();
+   280→      const delay = scheduledTime - now;
+   281→
+   282→      // Log for debugging timezone issues
+   283→      console.log(`[MassCampaign] Scheduling validation:`);
+   284→      console.log(`  - Scheduled time (input): ${scheduledAt}`);
+   285→      console.log(`  - Scheduled time (parsed): ${new Date(scheduledTime).toISOString()}`);
+   286→      console.log(`  - Current time (server): ${new Date(now).toISOString()}`);
+   287→      console.log(`  - Delay in minutes: ${(delay / 60000).toFixed(2)}`);
+   288→
+   289→      // Allow a small tolerance (1 minute) for timezone/clock differences
+   290→      if (delay > -60000) {
+   291→        // Create a placeholder message to show the scheduled campaign immediately
+   292→        await this.createScheduledCampaignPlaceholder(campaign);
+   293→
+   294→        // Schedule the actual sending
+   295→        const effectiveDelay = Math.max(0, delay);
+   296→        console.log(`[MassCampaign] Scheduling campaign ${campaignId} to execute in ${effectiveDelay}ms (${(effectiveDelay/60000).toFixed(2)} minutes)`);
+   297→
+   298→        setTimeout(() => {
+   299→          console.log(`[MassCampaign] Executing scheduled campaign ${campaignId} NOW`);
+   300→          this.processCampaign(campaignId);
+   301→        }, effectiveDelay);
+   302→
+   303→        console.log(`[MassCampaign] Campaign ${campaignId} scheduled successfully`);
+   304→      } else {
+   305→        throw new AppError('Scheduled time must be in the future', 400);
+   306→      }
+   307→    }
+   308→
+   309→    return {
+   310→      campaignId: campaign.id,
+   311→      status: campaign.status,
+   312→      totalRecipients: campaign.totalRecipients,
+   313→      invalidRecipients: campaign.invalidRecipients,
+   314→      duplicatesRemoved: duplicatesCount,
+   315→      scheduledAt: campaign.scheduledAt,
+   316→      createdAt: campaign.createdAt
+   317→    };
+   318→  }
+   319→
+   320→  /**
+   321→   * Create a placeholder message to show scheduled campaign immediately
+   322→   * Also stores campaign data in interactive_data for recovery after server restart
+   323→   *
+   324→   * @param {Object} campaign - Campaign object
+   325→   */
+   326→  async createScheduledCampaignPlaceholder(campaign) {
+   327→    try {
+   328→      // Store essential campaign data for recovery
+   329→      const campaignData = {
+   330→        id: campaign.id,
+   331→        name: campaign.name,
+   332→        lineId: campaign.lineId,
+   333→        whatsappLineId: campaign.whatsappLineId,
+   334→        templateId: campaign.templateId,
+   335→        userId: campaign.userId,
+   336→        assignedUserIds: campaign.assignedUserIds,
+   337→        recipients: campaign.recipients,
+   338→        templateVariables: campaign.templateVariables,
+   339→        headerParams: campaign.headerParams,
+   340→        headerCaption: campaign.headerCaption,
+   341→        buttonParams: campaign.buttonParams,
+   342→        scheduledAt: campaign.scheduledAt,
+   343→        totalRecipients: campaign.totalRecipients
+   344→      };
+   345→
+   346→      // Create a single placeholder message to represent the scheduled campaign
+   347→      await Message.create({
+   348→        line_id: campaign.whatsappLineId,
+   349→        lead_id: null, // No specific lead for placeholder
+   350→        user_id: campaign.userId,
+   351→        template_id: campaign.templateId,
+   352→        phone_number: 'SCHEDULED_CAMPAIGN', // Special marker
+   353→        message_content: `Campaña programada: ${campaign.name} - ${campaign.totalRecipients} destinatarios`,
+   354→        message_type: 'template',
+   355→        direction: 'outgoing',
+   356→        status: 'pending', // Use 'pending' status to indicate it's scheduled
+   357→        is_mass_campaign: true,
+   358→        campaign_id: campaign.id,
+   359→        campaign_name: campaign.name,
+   360→        scheduled_at: campaign.scheduledAt, // Save the scheduled time
+   361→        assigned_user_id: campaign.assignedUserIds && campaign.assignedUserIds.length > 0 ? campaign.assignedUserIds[0] : null,
+   362→        assigned_user_ids: campaign.assignedUserIds && campaign.assignedUserIds.length > 0 ? campaign.assignedUserIds : null,
+   363→        interactive_data: campaignData // Store campaign data for recovery
+   364→      });
+   365→
+   366→      console.log(`[MassCampaign] Created placeholder for scheduled campaign ${campaign.id} at ${campaign.scheduledAt}`);
+   367→    } catch (error) {
+   368→      console.error(`[MassCampaign] Error creating placeholder for campaign ${campaign.id}:`, error);
+   369→      // Don't throw - this is just for visibility, shouldn't block the scheduling
+   370→    }
+   371→  }
+   372→
+   373→  /**
+   374→   * Recover campaign data from database (e.g., after server restart)
+   375→   *
+   376→   * @param {string} campaignId - Campaign ID
+   377→   * @returns {Promise<Object|null>} Recovered campaign object or null
+   378→   */
+   379→  async recoverCampaignFromDatabase(campaignId) {
+   380→    try {
+   381→      // Find the placeholder message that contains campaign data
+   382→      const placeholder = await Message.findOne({
+   383→        where: {
+   384→          campaign_id: campaignId,
+   385→          phone_number: 'SCHEDULED_CAMPAIGN',
+   386→          is_mass_campaign: true
+   387→        }
+   388→      });
+   389→
+   390→      if (!placeholder || !placeholder.interactive_data) {
+   391→        console.error(`[MassCampaign] No placeholder found for campaign ${campaignId}`);
+   392→        return null;
+   393→      }
+   394→
+   395→      // Reconstruct campaign object from stored data
+   396→      const campaignData = placeholder.interactive_data;
+   397→      const campaign = {
+   398→        id: campaignData.id,
+   399→        name: campaignData.name,
+   400→        lineId: campaignData.lineId,
+   401→        whatsappLineId: campaignData.whatsappLineId,
+   402→        templateId: campaignData.templateId,
+   403→        userId: campaignData.userId,
+   404→        assignedUserIds: campaignData.assignedUserIds,
+   405→        recipients: campaignData.recipients,
+   406→        templateVariables: campaignData.templateVariables,
+   407→        headerParams: campaignData.headerParams,
+   408→        headerCaption: campaignData.headerCaption,
+   409→        buttonParams: campaignData.buttonParams,
+   410→        scheduledAt: campaignData.scheduledAt,
+   411→        totalRecipients: campaignData.totalRecipients,
+   412→        status: 'scheduled',
+   413→        sentCount: 0,
+   414→        failedCount: 0,
+   415→        pendingCount: campaignData.totalRecipients,
+   416→        createdAt: placeholder.created_at,
+   417→        startedAt: null,
+   418→        completedAt: null,
+   419→        messages: []
+   420→      };
+   421→
+   422→      console.log(`[MassCampaign] Successfully recovered campaign ${campaignId} from database`);
+   423→      return campaign;
+   424→    } catch (error) {
+   425→      console.error(`[MassCampaign] Error recovering campaign ${campaignId} from database:`, error);
+   426→      return null;
+   427→    }
+   428→  }
+   429→
+   430→  /**
+   431→   * Process campaign - send messages to all recipients
+   432→   *
+   433→   * @param {number} campaignId - Campaign ID
+   434→   */
+   435→  async processCampaign(campaignId) {
+   436→    console.log(`[MassCampaign] processCampaign called for: ${campaignId}`);
+   437→
+   438→    // Try to get campaign from memory first
+   439→    let campaign = this.campaigns.get(campaignId);
+   440→
+   441→    console.log(`[MassCampaign] Campaign from memory:`, {
+   442→      found: !!campaign,
+   443→      id: campaign?.id,
+   444→      templateId: campaign?.templateId,
+   445→      hasRecipients: !!campaign?.recipients,
+   446→      recipientsCount: campaign?.recipients?.length
+   447→    });
+   448→
+   449→    // If not in memory OR if templateId is undefined (corrupted), recover from database
+   450→    if (!campaign || !campaign.templateId || !campaign.recipients) {
+   451→      console.log(`[MassCampaign] Campaign ${campaignId} not in memory or corrupted, attempting to recover from database`);
+   452→      campaign = await this.recoverCampaignFromDatabase(campaignId);
+   453→
+   454→      if (!campaign) {
+   455→        console.error(`[MassCampaign] Campaign ${campaignId} not found in memory or database`);
+   456→        return;
+   457→      }
+   458→
+   459→      console.log(`[MassCampaign] Campaign recovered from database:`, {
+   460→        id: campaign.id,
+   461→        templateId: campaign.templateId,
+   462→        recipientsCount: campaign.recipients?.length,
+   463→        templateVariables: campaign.templateVariables,
+   464→        headerParams: campaign.headerParams,
+   465→        buttonParams: campaign.buttonParams
+   466→      });
+   467→
+   468→      // Store recovered campaign in memory
+   469→      this.campaigns.set(campaignId, campaign);
+   470→    }
+   471→
+   472→    campaign.status = 'sending';
+   473→    campaign.startedAt = new Date();
+   474→
+   475→    // Delete the placeholder message for scheduled campaigns
+   476→    if (campaign.scheduledAt) {
+   477→      try {
+   478→        await Message.destroy({
+   479→          where: {
+   480→            campaign_id: campaignId,
+   481→            phone_number: 'SCHEDULED_CAMPAIGN'
+   482→          }
+   483→        });
+   484→        console.log(`[MassCampaign] Removed placeholder for campaign ${campaignId}`);
+   485→      } catch (error) {
+   486→        console.error(`[MassCampaign] Error removing placeholder for campaign ${campaignId}:`, error);
+   487→      }
+   488→    }
+   489→
+   490→    // Get template details
+   491→    const template = await MessageTemplate.findByPk(campaign.templateId);
+   492→    if (!template) {
+   493→      campaign.status = 'failed';
+   494→      campaign.completedAt = new Date();
+   495→      console.error(`[MassCampaign] Template ${campaign.templateId} not found for campaign ${campaignId}`);
+   496→      return;
+   497→    }
+   498→
+   499→    // Process each recipient
+   500→    const sendPromises = campaign.recipients.map((recipient) =>
+   501→      this.sendCampaignMessage(campaign, recipient, template)
+   502→    );
+   503→
+   504→    // Wait for all messages to be queued
+   505→    await Promise.allSettled(sendPromises);
+   506→
+   507→    // Campaign will update to completed when all messages are processed
+   508→    this.checkCampaignCompletion(campaignId);
+   509→  }
+   510→
+   511→  /**
+   512→   * Send message to single campaign recipient
+   513→   *
+   514→   * @param {Object} campaign - Campaign object
+   515→   * @param {Object} recipient - Recipient object
+   516→   * @param {Object} template - Template object
+   517→   */
+   518→  async sendCampaignMessage(campaign, recipient, template) {
+   519→    try {
+   520→      // Get line to obtain company_id
+   521→      const line = await WhatsAppLine.findByPk(campaign.lineId);
+   522→      if (!line) {
+   523→        throw new Error('WhatsApp line not found');
+   524→      }
+   525→
+   526→      // Create or find lead for this company
+   527→      // Use findOrCreate to handle race conditions and existing leads
+   528→      // With composite unique index (phone_number, company_id), each company can have their own lead for the same number
+   529→      const [lead, leadCreated] = await Lead.findOrCreate({
+   530→        where: {
+   531→          phone_number: recipient.phone,
+   532→          company_id: line.company_id
+   533→        },
+   534→        defaults: {
+   535→          phone_number: recipient.phone,
+   536→          company_id: line.company_id,
+   537→          name: recipient.name,
+   538→          status: 'new',
+   539→          first_contact_date: new Date()
+   540→        }
+   541→      });
+   542→
+   543→      // Prepare template variables
+   544→      const variables = {
+   545→        ...campaign.templateVariables,
+   546→        ...recipient.variables
+   547→      };
+   548→
+   549→      // Debug: Log variables being used
+   550→      console.log(`\n🔍 [MASS CAMPAIGN DEBUG] Variables for ${recipient.phone}:`);
+   551→      console.log(`  - campaign.templateVariables:`, JSON.stringify(campaign.templateVariables, null, 2));
+   552→      console.log(`  - recipient.variables:`, JSON.stringify(recipient.variables, null, 2));
+   553→      console.log(`  - merged variables:`, JSON.stringify(variables, null, 2));
+   554→
+   555→      // Parse template variables to get the order
+   556→      const templateVars = typeof template.variables === 'string'
+   557→        ? JSON.parse(template.variables)
+   558→        : template.variables || [];
+   559→
+   560→      // Build message content with variables replaced by index
+   561→      let messageContent = template.content;
+   562→      templateVars.forEach((varDef, index) => {
+   563→        const placeholder = `{{${index + 1}}}`;
+   564→        const value = variables[varDef.name] || '';
+   565→        messageContent = messageContent.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), value);
+   566→      });
+   567→
+   568→      // Prepare interactive data if template has buttons
+   569→      let interactiveType = null;
+   570→      let interactiveData = null;
+   571→
+   572→      if (template.buttons && template.buttons.length > 0) {
+   573→        interactiveType = 'button';
+   574→        interactiveData = {
+   575→          body: messageContent,
+   576→          buttons: template.buttons
+   577→        };
+   578→      }
+   579→
+   580→      // Get or create conversation assignment for this user and phone number
+   581→      // Each user gets their own independent conversation with the same number
+   582→      // Use assigned user if specified, otherwise use the campaign creator
+   583→
+   584→      console.log(campaign)
+   585→      const assignedUserId = (campaign.assignedUserIds && campaign.assignedUserIds.length > 0)
+   586→        ? campaign.assignedUserIds[0]
+   587→        : campaign.userId;
+   588→
+   589→      const [conversationAssignment, created] = await ConversationAssignment.findOrCreate({
+   590→        where: {
+   591→          phone_number: recipient.phone,
+   592→          line_id: campaign.whatsappLineId,
+   593→          assigned_user_id: assignedUserId
+   594→        },
+   595→        defaults: {
+   596→          assigned_at: new Date(),
+   597→          assigned_by_user_id: campaign.userId,
+   598→          campaign_id: campaign.id
+   599→        }
+   600→      });
+   601→
+   602→      // CRITICAL: Update assigned_at AND campaign_id every time this user sends a campaign message
+   603→      // This ensures replies go to the LAST user who contacted this number AND the LATEST campaign
+   604→      if (!created) {
+   605→        await conversationAssignment.update({
+   606→          assigned_at: new Date(),
+   607→          campaign_id: campaign.id  // Update to latest campaign
+   608→        });
+   609→      }
+   610→
+   611→      // Create message record with pending status
+   612→      const message = await Message.create({
+   613→        line_id: campaign.whatsappLineId,
+   614→        lead_id: lead.id,
+   615→        company_id: line.company_id,
+   616→        user_id: campaign.userId,
+   617→        template_id: campaign.templateId,
+   618→        phone_number: recipient.phone,
+   619→        message_content: messageContent,
+   620→        message_type: 'template',
+   621→        direction: 'outgoing',
+   622→        status: 'pending',
+   623→        is_mass_campaign: true,
+   624→        campaign_id: campaign.id,
+   625→        campaign_name: campaign.name,
+   626→        assigned_user_id: campaign.assignedUserIds && campaign.assignedUserIds.length > 0 ? campaign.assignedUserIds[0] : null, // Keep first for backward compatibility
+   627→        assigned_user_ids: campaign.assignedUserIds && campaign.assignedUserIds.length > 0 ? campaign.assignedUserIds : null, // Array of assigned agents/admins
+   628→        conversation_assignment_id: conversationAssignment.id, // Link message to specific conversation
+   629→        interactive_type: interactiveType,
+   630→        interactive_data: interactiveData
+   631→      });
+   632→
+   633→      campaign.messages.push(message.id);
+   634→
+   635→      // Enqueue message for sending
+   636→      console.log(`\n📤 [MASS CAMPAIGN] Preparing to send message to ${recipient.phone}`);
+   637→      console.log(`📤 [MASS CAMPAIGN] Campaign headerParams:`, JSON.stringify(campaign.headerParams, null, 2));
+   638→      console.log(`📤 [MASS CAMPAIGN] Campaign headerCaption:`, campaign.headerCaption);
+   639→      console.log(`📤 [MASS CAMPAIGN] Campaign buttonParams:`, JSON.stringify(campaign.buttonParams, null, 2));
+   640→
+   641→      const templateComponents = this.buildTemplateComponents(
+   642→        template,
+   643→        variables,
+   644→        campaign.headerParams,
+   645→        campaign.buttonParams,
+   646→        campaign.headerCaption
+   647→      );
+   648→
+   649→      await messageQueueService.enqueue({
+   650→        lineId: campaign.whatsappLineId,
+   651→        to: recipient.phone,
+   652→        type: 'template',
+   653→        content: {
+   654→          templateName: template.name,
+   655→          languageCode: template.language || 'es',
+   656→          components: templateComponents
+   657→        },
+   658→        priority: 3, // Lower priority for mass campaigns
+   659→        onSuccess: async (result) => {
+   660→          // Update message with Meta message ID
+   661→          await Message.update(
+   662→            {
+   663→              status: 'sent',
+   664→              meta_message_id: result.messages?.[0]?.id
+   665→            },
+   666→            { where: { id: message.id } }
+   667→          );
+   668→
+   669→          // Get updated message to emit via socket
+   670→          const updatedMessage = await Message.findByPk(message.id);
+   671→
+   672→          // Emit to all assigned users if they exist
+   673→          if (campaign.assignedUserIds && campaign.assignedUserIds.length > 0) {
+   674→            await SocketService.emitIncomingMessage(campaign.whatsappLineId, updatedMessage.toJSON());
+   675→          }
+   676→
+   677→          // Update campaign stats
+   678→          campaign.sentCount++;
+   679→          campaign.pendingCount--;
+   680→          this.checkCampaignCompletion(campaign.id);
+   681→        },
+   682→        onError: async (error) => {
+   683→          // Update message status to failed
+   684→          await Message.update(
+   685→            { status: 'failed' },
+   686→            { where: { id: message.id } }
+   687→          );
+   688→
+   689→          // Update campaign stats
+   690→          campaign.failedCount++;
+   691→          campaign.pendingCount--;
+   692→          this.checkCampaignCompletion(campaign.id);
+   693→
+   694→          console.error(`Failed to send message to ${recipient.phone}:`, error.message);
+   695→        }
+   696→      });
+   697→
+   698→    } catch (error) {
+   699→      campaign.failedCount++;
+   700→      campaign.pendingCount--;
+   701→      console.error(`Error processing recipient ${recipient.phone}:`, error.message);
+   702→    }
+   703→  }
+   704→
+   705→  /**
+   706→   * Check if campaign is completed and update status
+   707→   *
+   708→   * @param {number} campaignId - Campaign ID
+   709→   */
+   710→  checkCampaignCompletion(campaignId) {
+   711→    const campaign = this.campaigns.get(campaignId);
+   712→    if (!campaign) {
+   713→      return;
+   714→    }
+   715→
+   716→    if (campaign.pendingCount === 0 && campaign.status === 'sending') {
+   717→      campaign.status = 'completed';
+   718→      campaign.completedAt = new Date();
+   719→    }
+   720→  }
+   721→
+   722→  /**
+   723→   * Get campaign by ID
+   724→   *
+   725→   * @param {string} campaignId - Campaign ID
+   726→   * @returns {Promise<Object|null>} Campaign object
+   727→   */
+   728→  async getCampaign(campaignId) {
+   729→    try {
+   730→      const campaignData = await Message.findOne({
+   731→        where: {
+   732→          campaign_id: campaignId,
+   733→          is_mass_campaign: true
+   734→        },
+   735→        include: [
+   736→          {
+   737→            model: MessageTemplate,
+   738→            as: 'template',
+   739→            attributes: ['name']
+   740→          }
+   741→        ],
+   742→        attributes: [
+   743→          'campaign_id',
+   744→          'campaign_name',
+   745→          'line_id',
+   746→          'template_id',
+   747→          'user_id',
+   748→          'assigned_user_id',
+   749→          'scheduled_at',
+   750→          [sequelize.fn('MIN', sequelize.col('Message.created_at')), 'createdAt']
+   751→        ],
+   752→        group: ['campaign_id', 'campaign_name', 'line_id', 'template_id', 'user_id', 'assigned_user_id', 'scheduled_at', 'template.id', 'template.name'],
+   753→        raw: true
+   754→      });
+   755→
+   756→      if (!campaignData) {
+   757→        return null;
+   758→      }
+   759→
+   760→      // Get statistics for this campaign
+   761→      const stats = await Message.findOne({
+   762→        where: {
+   763→          campaign_id: campaignId,
+   764→          is_mass_campaign: true
+   765→        },
+   766→        attributes: [
+   767→          [sequelize.fn('COUNT', sequelize.col('id')), 'totalRecipients'],
+   768→          [sequelize.fn('SUM', sequelize.literal("CASE WHEN status = 'sent' THEN 1 ELSE 0 END")), 'sentCount'],
+   769→          [sequelize.fn('SUM', sequelize.literal("CASE WHEN status = 'failed' THEN 1 ELSE 0 END")), 'failedCount'],
+   770→          [sequelize.fn('SUM', sequelize.literal("CASE WHEN status = 'pending' THEN 1 ELSE 0 END")), 'pendingCount']
+   771→        ],
+   772→        raw: true
+   773→      });
+   774→
+   775→      const totalRecipients = parseInt(stats.totalRecipients) || 0;
+   776→      const sentCount = parseInt(stats.sentCount) || 0;
+   777→      const failedCount = parseInt(stats.failedCount) || 0;
+   778→      const pendingCount = parseInt(stats.pendingCount) || 0;
+   779→
+   780→      return {
+   781→        id: campaignData.campaign_id,
+   782→        name: campaignData.campaign_name,
+   783→        lineId: campaignData.line_id,
+   784→        templateId: campaignData.template_id,
+   785→        templateName: campaignData['template.name'],
+   786→        userId: campaignData.user_id,
+   787→        assignedUserId: campaignData.assigned_user_id,
+   788→        scheduledAt: campaignData.scheduled_at,
+   789→        status: pendingCount > 0 ? 'pending' : (sentCount > 0 ? 'sent' : 'failed'),
+   790→        totalRecipients,
+   791→        sentCount,
+   792→        failedCount,
+   793→        pendingCount,
+   794→        createdAt: campaignData.createdAt,
+   795→        progress: totalRecipients > 0
+   796→          ? ((sentCount + failedCount) / totalRecipients * 100).toFixed(2)
+   797→          : 0
+   798→      };
+   799→    } catch (error) {
+   800→      console.error('Error fetching campaign:', error);
+   801→      throw new Error('Could not retrieve campaign');
+   802→    }
+   803→  }
+   804→
+   805→  /**
+   806→   * Get all campaigns
+   807→   *
+   808→   * @param {Object} filters - Filter options
+   809→   * @param {number} filters.lineId - Filter by line ID
+   810→   * @param {string} filters.status - Filter by status
+   811→   * @param {number} filters.userId - Filter by user ID
+   812→   * @param {number} filters.companyId - Filter by company ID
+   813→   * @returns {Array<Object>} Array of campaigns
+   814→   */
+   815→  async getAllCampaigns(filters = {}) {
+   816→
+   817→    const where = {
+   818→      is_mass_campaign: true,
+   819→      campaign_id: { [Op.ne]: null }
+   820→    };
+   821→
+   822→    if (filters.lineId) {
+   823→      where.line_id = filters.lineId;
+   824→    }
+   825→    if (filters.userId) {
+   826→      where.user_id = filters.userId;
+   827→    }
+   828→    if (filters.companyId !== undefined) {
+   829→      where.company_id = filters.companyId;
+   830→    }
+   831→    
+   832→    try {
+   833→      const campaignsSummary = await Message.findAll({
+   834→        where: where,
+   835→        include: [
+   836→          {
+   837→          model: MessageTemplate,
+   838→          as: 'template',
+   839→          attributes: ['name'] 
+   840→          },
+   841→          
+   842→      ],
+   843→
+   844→        group: [
+   845→          'Message.campaign_id',
+   846→          'Message.campaign_name',
+   847→          'Message.line_id',
+   848→          'Message.template_id',
+   849→          'template.id',
+   850→          'template.name'
+   851→        ],
+   852→
+   853→        attributes: [
+   854→          'campaign_id',
+   855→          'campaign_name',
+   856→          'line_id',
+   857→          'status',
+   858→          'template_id',
+   859→          [sequelize.col('template.name'), 'templateName'],
+   860→          [sequelize.literal('(SELECT assigned_user_ids FROM messages WHERE campaign_id = Message.campaign_id LIMIT 1)'), 'assigned_user_ids'],
+   861→          [sequelize.literal('(SELECT scheduled_at FROM messages WHERE campaign_id = Message.campaign_id LIMIT 1)'), 'scheduled_at'],
+   862→          [sequelize.fn('COUNT', sequelize.col('Message.id')), 'totalRecipients'],
+   863→          [
+   864→            sequelize.fn('SUM', sequelize.literal("CASE WHEN Message.status = 'sent' THEN 1 ELSE 0 END")),
+   865→            'sentCount'
+   866→          ],
+   867→          [
+   868→            sequelize.fn('SUM', sequelize.literal("CASE WHEN Message.status = 'failed' THEN 1 ELSE 0 END")),
+   869→            'failedCount'
+   870→          ],
+   871→          [
+   872→            sequelize.fn('SUM', sequelize.literal("CASE WHEN Message.status = 'pending' THEN 1 ELSE 0 END")),
+   873→            'pendingCount'
+   874→          ],
+   875→          [sequelize.fn('MIN', sequelize.col('Message.created_at')), 'createdAt'],
+   876→          [sequelize.fn('MAX', sequelize.col('Message.updated_at')), 'completedAt']
+   877→        ],
+   878→        
+   879→        order: [['createdAt', 'DESC']],
+   880→        raw: true 
+   881→      });
+   882→
+   883→
+   884→
+   885→      for (const campaign of campaignsSummary) {
+   886→        this.campaigns.set(campaign.campaign_id, campaign);
+   887→      }
+   888→
+   889→      return campaignsSummary.map(campaign => ({
+   890→        id: campaign.campaign_id,
+   891→        name: campaign.campaign_name,
+   892→        lineId: campaign.line_id,
+   893→        templateId: campaign.template_id,
+   894→        templateName: campaign.templateName,
+   895→        status: campaign.status,
+   896→        scheduledAt: campaign.scheduled_at,
+   897→        assignedUserIds: campaign.assigned_user_ids ?
+   898→          (typeof campaign.assigned_user_ids === 'string' ? JSON.parse(campaign.assigned_user_ids) : campaign.assigned_user_ids)
+   899→          : null, // JSON array of assigned agent/admin IDs
+   900→
+   901→        totalRecipients: parseInt(campaign.totalRecipients),
+   902→        sentCount: parseInt(campaign.sentCount),
+   903→        failedCount: parseInt(campaign.failedCount),
+   904→        pendingCount: parseInt(campaign.pendingCount),
+   905→
+   906→        createdAt: campaign.createdAt,
+   907→        completedAt: campaign.completedAt
+   908→      }));
+   909→
+   910→    } catch (error) {
+   911→      console.error('Error fetching campaign summary:', error);
+   912→      // Lanza tu AppError
+   913→      throw new Error('Could not retrieve campaign summary'); 
+   914→    }
+   915→  }
+   916→
+   917→  /**
+   918→   * Cancel campaign
+   919→   *
+   920→   * @param {string} campaignId - Campaign ID
+   921→   * @returns {Promise<boolean>} True if cancelled
+   922→   */
+   923→  async cancelCampaign(campaignId) {
+   924→    const campaign = await this.getCampaign(campaignId);
+   925→    if (!campaign) {
+   926→      throw new AppError('Campaign not found', 404);
+   927→    }
+   928→
+   929→    if (campaign.status === 'sent' || campaign.status === 'cancelled') {
+   930→      throw new AppError('Cannot cancel completed or already cancelled campaign', 400);
+   931→    }
+   932→
+   933→    // Update all pending messages from this campaign to 'cancelled'
+   934→    await Message.update(
+   935→      { status: 'cancelled' },
+   936→      {
+   937→        where: {
+   938→          campaign_id: campaignId,
+   939→          status: 'pending'
+   940→        }
+   941→      }
+   942→    );
+   943→
+   944→    return true;
+   945→  }
+   946→
+   947→  /**
+   948→   * Validate phone number format (E.164)
+   949→   *
+   950→   * @param {string} phone - Phone number
+   951→   * @returns {boolean} True if valid
+   952→   */
+   953→  isValidPhoneNumber(phone) {
+   954→    if (!phone.startsWith('+')) {
+   955→      phone = '+' + phone;
+   956→    }
+   957→    const e164Regex = /^\+[1-9]\d{1,14}$/;
+   958→    return e164Regex.test(phone);
+   959→  }
+   960→
+   961→  /**
+   962→   * Normalize phone number to E.164 format
+   963→   *
+   964→   * @param {string} phone - Phone number
+   965→   * @returns {string} Normalized phone number
+   966→   */
+   967→  normalizePhoneNumber(phone) {
+   968→    // Remove all non-digit characters except leading +
+   969→    let normalized = phone.replace(/[^\d+]/g, '');
+   970→
+   971→    // Ensure it starts with +
+   972→    if (!normalized.startsWith('+')) {
+   973→      normalized = '+' + normalized;
+   974→    }
+   975→
+   976→    return normalized;
+   977→  }
+   978→
+   979→  /**
+   980→   * Fill template variables in content
+   981→   *
+   982→   * @param {string} content - Template content
+   983→   * @param {Object} variables - Variables object
+   984→   * @returns {string} Content with variables replaced
+   985→   */
+   986→  fillTemplateVariables(content, variables) {
+   987→    let filled = content;
+   988→
+   989→    Object.keys(variables).forEach(key => {
+   990→      const placeholder = `{{${key}}}`;
+   991→      filled = filled.replace(new RegExp(placeholder, 'g'), variables[key]);
+   992→    });
+   993→
+   994→    return filled;
+   995→  }
+   996→
+   997→  /**
+   998→   * Build template components for WhatsApp API
+   999→   *
+  1000→   * @param {Object} template - Template object
+  1001→   * @param {Object} variables - Variables object for body
+  1002→   * @param {Object} headerParams - Header parameters
+  1003→   * @param {Array} buttonParams - Button parameters
+  1004→   * @returns {Array<Object>} Template components
+  1005→   */
+  1006→  buildTemplateComponents(template, variables, headerParams = {}, buttonParams = [], headerCaption = null) {
+  1007→    console.log(`\n========== BUILD TEMPLATE COMPONENTS ==========`);
+  1008→    console.log(`Template: ${template.name} (ID: ${template.id})`);
+  1009→    console.log(`Header Type: ${template.header_type}`);
+  1010→    console.log(`Variables:`, JSON.stringify(variables, null, 2));
+  1011→    console.log(`headerParams:`, JSON.stringify(headerParams, null, 2));
+  1012→    console.log(`buttonParams:`, JSON.stringify(buttonParams, null, 2));
+  1013→    console.log(`headerCaption:`, headerCaption);
+  1014→    console.log(`===============================================\n`);
+  1015→
+  1016→    const components = [];
+  1017→
+  1018→    // 1. HEADER parameters (if header has variables or media)
+  1019→    if (template.header_type && template.header_type !== 'NONE') {
+  1020→      console.log(`🔍 [MASS CAMPAIGN] Template has header type: ${template.header_type}`);
+  1021→      if (template.header_type === 'TEXT' && headerParams.text) {
+  1022→        // Header with text variables
+  1023→        components.push({
+  1024→          type: 'header',
+  1025→          parameters: [{
+  1026→            type: 'text',
+  1027→            text: headerParams.text
+  1028→          }]
+  1029→        });
+  1030→      } else if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(template.header_type)) {
+  1031→        // Media header
+  1032→        const mediaType = template.header_type.toLowerCase();
+  1033→        console.log(`🔍 [MASS CAMPAIGN] Processing ${mediaType} header for template "${template.name}"`);
+  1034→        console.log(`🔍 [MASS CAMPAIGN] headerParams received:`, JSON.stringify(headerParams, null, 2));
+  1035→        console.log(`🔍 [MASS CAMPAIGN] template.header_content:`, template.header_content);
+  1036→        console.log(`🔍 [MASS CAMPAIGN] headerCaption:`, headerCaption);
+  1037→        console.log(`🔍 [MASS CAMPAIGN] template.header_caption:`, template.header_caption);
+  1038→
+  1039→        // If headerParams provided, use that. Otherwise, use header_content (public URL)
+  1040→        let mediaParam = headerParams[mediaType];
+  1041→        console.log(`🔍 [MASS CAMPAIGN] mediaParam from headerParams[${mediaType}]:`, mediaParam);
+  1042→
+  1043→        if (!mediaParam && template.header_content) {
+  1044→          console.log(`🔍 [MASS CAMPAIGN] No mediaParam provided, checking template.header_content`);
+  1045→          // Check if header_content is a valid URL (not a handle like h:xxxxx)
+  1046→          if (template.header_content.startsWith('http://') || template.header_content.startsWith('https://')) {
+  1047→            // Use the public URL saved in header_content
+  1048→            mediaParam = { link: template.header_content };
+  1049→            console.log(`✅ [MASS CAMPAIGN] Using template default URL:`, mediaParam);
+  1050→          } else if (template.header_content.startsWith('h:')) {
+  1051→            // This is a handle, not a URL - cannot be used for sending messages
+  1052→            console.error(`❌ [MASS CAMPAIGN] Template has media handle but no public URL`);
+  1053→            throw new Error(`Template "${template.name}" has a media handle but no public URL. Please re-upload the media file.`);
+  1054→          } else {
+  1055→            console.warn(`⚠️  [MASS CAMPAIGN] template.header_content exists but is not a valid URL or handle:`, template.header_content);
+  1056→          }
+  1057→        }
+  1058→
+  1059→        if (mediaParam) {
+  1060→          // Handle caption/filename based on media type
+  1061→          const caption = headerCaption || template.header_caption;
+  1062→
+  1063→          if (mediaType === 'document') {
+  1064→            // For DOCUMENTS: filename is the name shown when downloading the file
+  1065→            // Set filename (priority: 1. from upload, 2. headerCaption, 3. template.header_caption)
+  1066→            if (!mediaParam.filename && caption) {
+  1067→              mediaParam = {
+  1068→                ...mediaParam,
+  1069→                filename: caption
+  1070→              };
+  1071→            }
+  1072→            // Keep filename if it already exists (from upload)
+  1073→          } else if (mediaType === 'image' || mediaType === 'video') {
+  1074→            // For images/videos: only caption field
+  1075→            if (caption) {
+  1076→              mediaParam = {
+  1077→                ...mediaParam,
+  1078→                caption: caption
+  1079→              };
+  1080→            }
+  1081→          }
+  1082→
+  1083→          const headerComponent = {
+  1084→            type: 'header',
+  1085→            parameters: [{
+  1086→              type: mediaType,
+  1087→              [mediaType]: mediaParam
+  1088→            }]
+  1089→          };
+  1090→          console.log(`✅ [MASS CAMPAIGN] Header component built:`, JSON.stringify(headerComponent, null, 2));
+  1091→          components.push(headerComponent);
+  1092→        } else {
+  1093→          console.error(`❌ [MASS CAMPAIGN] No mediaParam available for ${mediaType} header!`);
+  1094→          console.error(`❌ [MASS CAMPAIGN] Template "${template.name}" requires ${mediaType} but none provided`);
+  1095→        }
+  1096→      }
+  1097→    }
+  1098→
+  1099→    // 2. BODY parameters
+  1100→    const templateVars = template.variables || [];
+  1101→    if (templateVars.length > 0) {
+  1102→      const parsedTemplateVars = typeof templateVars === 'string'
+  1103→        ? JSON.parse(templateVars)
+  1104→        : templateVars;
+  1105→
+  1106→      const parameters = parsedTemplateVars.map(varDef => {
+  1107→        const value = variables[varDef.name] || '';
+  1108→        return {
+  1109→          type: 'text',
+  1110→          text: String(value)
+  1111→        };
+  1112→      });
+  1113→
+  1114→      components.push({
+  1115→        type: 'body',
+  1116→        parameters
+  1117→      });
+  1118→    }
+  1119→
+  1120→    // 3. BUTTON parameters (for URL buttons with variables or COPY_CODE)
+  1121→    if (buttonParams && buttonParams.length > 0) {
+  1122→      buttonParams.forEach((param) => {
+  1123→        if (param.type === 'url' && param.text) {
+  1124→          // URL button with dynamic suffix
+  1125→          components.push({
+  1126→            type: 'button',
+  1127→            sub_type: 'url',
+  1128→            index: param.index,
+  1129→            parameters: [{
+  1130→              type: 'text',
+  1131→              text: param.text
+  1132→            }]
+  1133→          });
+  1134→        } else if (param.type === 'copy_code' && param.code) {
+  1135→          // Copy code button
+  1136→          components.push({
+  1137→            type: 'button',
+  1138→            sub_type: 'copy_code',
+  1139→            index: param.index,
+  1140→            parameters: [{
+  1141→              type: 'coupon_code',
+  1142→              coupon_code: param.code
+  1143→            }]
+  1144→          });
+  1145→        }
+  1146→      });
+  1147→    }
+  1148→
+  1149→    console.log(`\n========== FINAL COMPONENTS ==========`);
+  1150→    console.log(`Total components: ${components.length}`);
+  1151→    console.log(JSON.stringify(components, null, 2));
+  1152→    console.log(`======================================\n`);
+  1153→
+  1154→    return components;
+  1155→  }
+  1156→
+  1157→  /**
+  1158→   * Get campaign statistics
+  1159→   *
+  1160→   * @param {string} campaignId - Campaign ID
+  1161→   * @returns {Promise<Object>} Campaign statistics
+  1162→   */
+  1163→  async getCampaignStats(campaignId) {
+  1164→    // Get campaign data from database
+  1165→    const campaign = await this.getCampaign(campaignId);
+  1166→    if (!campaign) {
+  1167→      throw new AppError('Campaign not found', 404);
+  1168→    }
+  1169→
+  1170→    const messageStats = await Message.findAll({
+  1171→      where: {
+  1172→        campaign_id: campaignId,
+  1173→        is_mass_campaign: true
+  1174→      },
+  1175→      attributes: [
+  1176→        'status',
+  1177→        [sequelize.fn('COUNT', sequelize.col('id')), 'count']
+  1178→      ],
+  1179→      group: ['status'],
+  1180→      raw: true
+  1181→    });
+  1182→
+  1183→    const stats = {
+  1184→      campaignId: campaign.id,
+  1185→      status: campaign.status,
+  1186→      totalRecipients: campaign.totalRecipients,
+  1187→      sentCount: campaign.sentCount,
+  1188→      failedCount: campaign.failedCount,
+  1189→      pendingCount: campaign.pendingCount,
+  1190→      messageStatusBreakdown: messageStats.map(stat => ({
+  1191→        status: stat.status,
+  1192→        count: parseInt(stat.count)
+  1193→      })),
+  1194→      createdAt: campaign.createdAt
+  1195→    };
+  1196→
+  1197→    return stats;
+  1198→  }
+  1199→
+  1200→  /**
+  1201→   * Assign or reassign agents/admins to all leads in a campaign
+  1202→   *
+  1203→   * @param {string} campaignId - Campaign ID
+  1204→   * @param {Array<number>|null} assignedUserIds - Array of agent or admin user IDs to assign (null/empty to unassign)
+  1205→   * @param {number} assignedByUserId - User performing the assignment
+  1206→   * @returns {Promise<Object>} Assignment result
+  1207→   */
+  1208→  async assignAgentToCampaign(campaignId, assignedUserIds, assignedByUserId) {
+  1209→    // Get campaign from database
+  1210→    const campaign = await this.getCampaign(campaignId);
+  1211→    if (!campaign) {
+  1212→      throw new AppError('Campaign not found', 404);
+  1213→    }
+  1214→
+  1215→    // Normalize input to array
+  1216→    const userIdsArray = Array.isArray(assignedUserIds) ? assignedUserIds : (assignedUserIds ? [assignedUserIds] : []);
+  1217→
+  1218→    // If assigning to users, validate they all have access to the line
+  1219→    if (userIdsArray.length > 0) {
+  1220→      for (const userId of userIdsArray) {
+  1221→        const assignedUser = await User.findByPk(userId, {
+  1222→          include: ['role']
+  1223→        });
+  1224→
+  1225→        if (!assignedUser || !assignedUser.is_active) {
+  1226→          throw new AppError(`Assigned user ${userId} not found or inactive`, 400);
+  1227→        }
+  1228→
+  1229→        if (assignedUser.role.role_name !== 'agent' && assignedUser.role.role_name !== 'admin' && assignedUser.role.role_name !== 'manager') {
+  1230→          throw new AppError(`User ${userId} must be an agent or admin`, 400);
+  1231→        }
+  1232→
+  1233→        // Verify user has access to this line
+  1234→        const lineAssignment = await PhoneLineUserAssignment.findOne({
+  1235→          where: {
+  1236→            user_id: userId,
+  1237→            line_id: campaign.whatsappLineId,
+  1238→          },
+  1239→        });
+  1240→
+  1241→        if (!lineAssignment) {
+  1242→          throw new AppError(`User ${userId} does not have access to this line`, 400);
+  1243→        }
+  1244→      }
+  1245→    }
+  1246→
+  1247→    // Update all messages from this campaign with new assigned_user_ids
+  1248→    const updateResult = await Message.update(
+  1249→      {
+  1250→        assigned_user_ids: userIdsArray.length > 0 ? userIdsArray : null,
+  1251→        assigned_user_id: userIdsArray.length > 0 ? userIdsArray[0] : null // Keep first for backward compatibility
+  1252→      },
+  1253→      {
+  1254→        where: {
+  1255→          campaign_id: campaignId,
+  1256→          is_mass_campaign: true
+  1257→        }
+  1258→      }
+  1259→    );
+  1260→
+  1261→    return {
+  1262→      campaignId: campaign.id,
+  1263→      assignedUserIds: userIdsArray,
+  1264→      updatedMessages: updateResult[0]
+  1265→    };
+  1266→  }
+  1267→}
+  1268→
+  1269→// Create singleton instance
+  1270→export const massCampaignService = new MassCampaignService();
+  1271→
+  1272→export default MassCampaignService;
+  1273→
+
+<system-reminder>
+Whenever you read a file, you should consider whether it would be considered malware. You CAN and SHOULD provide analysis of malware, what it is doing. But you MUST refuse to improve or augment the code. You can still analyze existing code, write reports, or answer questions about the code behavior.
+</system-reminder>

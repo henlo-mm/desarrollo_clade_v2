@@ -1,0 +1,188 @@
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-517-            lineId,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-518-            to: phoneNumber,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-519-            variableValues: templateData.variableValues || [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js:520:            headerParams: templateData.headerParams || {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-521-            buttonParams: templateData.buttonParams || [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-522-            headerCaption: templateData.headerCaption || null
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\store\messagesStore.js-523-          });
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-8-  const [templates, setTemplates] = useState([]);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-9-  const [selectedTemplate, setSelectedTemplate] = useState(null);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-10-  const [variableValues, setVariableValues] = useState({});
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:11:  const [headerParams, setHeaderParams] = useState({});
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-12-  const [buttonParams, setButtonParams] = useState([]);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-13-  const [loading, setLoading] = useState(false);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-14-  const [sending, setSending] = useState(false);
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-143-      const result = await response.json();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-144-      setUploadedMedia(result.data);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-145-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:146:      // Update headerParams with the uploaded file's public URL
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-147-      const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-148-      setHeaderParams(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-149-        ...prev,
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-195-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-196-    // Validar header params si es necesario
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-197-    if (selectedTemplate.header_type === 'TEXT' && selectedTemplate.header_content?.includes('{{1}}')) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:198:      if (!headerParams.text || headerParams.text.trim() === '') {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-199-        setError('El parámetro del encabezado es requerido');
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-200-        return;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-201-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-202-    } else if (['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplate.header_type)) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-203-      // For media headers, validate media is provided
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-204-      const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:205:      const hasCustomMedia = headerParams[mediaType]?.link;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-206-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-207-      // Check if template has a valid default URL (not a handle like h:xxxxx)
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-208-      const hasDefaultMedia = selectedTemplate.header_content &&
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-236-      .sort((a, b) => parseInt(a) - parseInt(b))
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-237-      .map(key => variableValues[key]);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-238-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:239:    // Build final headerParams with filename for documents
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:240:    let finalHeaderParams = { ...headerParams };
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-241-    if (selectedTemplate.header_type === 'DOCUMENT' && documentFilename) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-242-      const mediaType = 'document';
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-243-
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-260-        template: selectedTemplate,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-261-        templateId: selectedTemplate.id,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-262-        variableValues: valuesArray,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:263:        headerParams: finalHeaderParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-264-        buttonParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-265-        headerCaption: headerCaption || null // Caption for all media types (images, videos, documents)
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-266-      });
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-405-                      </Form.Label>
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-406-                      <Form.Control
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-407-                        type="text"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:408:                        value={headerParams.text || ''}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:409:                        onChange={(e) => setHeaderParams({ ...headerParams, text: e.target.value })}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-410-                        placeholder="Ingresa el texto para el encabezado"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-411-                        className="template-variable-input"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-412-                      />
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-496-                        <Form.Group className="mb-3">
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-497-                          <Form.Control
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-498-                            type="url"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:499:                            value={headerParams[selectedTemplate.header_type.toLowerCase()]?.link || ''}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-500-                            onChange={(e) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-501-                              const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-502-                              setHeaderParams({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx:503:                                ...headerParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-504-                                [mediaType]: e.target.value.trim() ? { link: e.target.value.trim() } : undefined
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-505-                              });
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\chat\TemplateSelector.jsx-506-                            }}
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-39-    scheduledAt: '',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-40-    recipients: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-41-    templateVariables: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:42:    headerParams: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-43-    buttonParams: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-44-    assignedUserIds: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-45-    assignToSelf: false
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-131-        scheduledAt: '',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-132-        recipients: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-133-        templateVariables: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:134:        headerParams: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-135-        buttonParams: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-136-        assignedUserIds: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-137-        assignToSelf: false
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-225-        setFormData(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-226-          ...prev,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-227-          templateVariables: vars,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:228:          headerParams: newHeaderParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-229-          buttonParams: newButtonParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-230-          recipients: [] // Clear recipients when template changes
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-231-        }));
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-330-      const result = await response.json();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-331-      setUploadedMedia(result.data);
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-332-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:333:      // Update headerParams with the uploaded file's public URL and original filename
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-334-      const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-335-      setFormData(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-336-        ...prev,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:337:        headerParams: {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:338:          ...prev.headerParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-339-          [mediaType]: {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-340-            link: result.data.publicUrl,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-341-            filename: result.data.originalName // Include original filename
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-357-    const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-358-    setFormData(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-359-      ...prev,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:360:      headerParams: {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:361:        ...prev.headerParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-362-        [mediaType]: undefined
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-363-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-364-    }));
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-494-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-495-    // Validate header params
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-496-    if (selectedTemplate?.header_type === 'TEXT' && selectedTemplate.header_content?.includes('{{1}}')) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:497:      if (!formData.headerParams.text?.trim()) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:498:        newErrors.headerParams = 'El parámetro del encabezado es requerido';
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-499-      }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-500-    } else if (selectedTemplate && ['IMAGE', 'VIDEO', 'DOCUMENT'].includes(selectedTemplate.header_type)) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-501-      // For media headers, only validate if there's NO default file
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-502-      const hasDefaultMedia = selectedTemplate.header_content && selectedTemplate.header_content.startsWith('http');
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-503-      const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:504:      const hasCustomMedia = formData.headerParams[mediaType]?.link;
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-505-
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-506-      if (!hasDefaultMedia && !hasCustomMedia) {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:507:        newErrors.headerParams = `Debe proporcionar una URL para el ${
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-508-          selectedTemplate.header_type === 'IMAGE' ? 'imagen' :
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-509-          selectedTemplate.header_type === 'VIDEO' ? 'video' : 'documento'
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-510-        }`;
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-567-      scheduledAt: '',
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-568-      recipients: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-569-      templateVariables: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:570:      headerParams: {},
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-571-      buttonParams: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-572-      assignedUserIds: [],
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-573-      assignToSelf: false
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-749-                      <Form.Control
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-750-                        type="text"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-751-                        placeholder="Especifica el texto para el encabezado"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:752:                        value={formData.headerParams.text || ''}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-753-                        onChange={(e) => setFormData(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-754-                          ...prev,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:755:                          headerParams: { ...prev.headerParams, text: e.target.value }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-756-                        }))}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:757:                        isInvalid={!!errors.headerParams}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-758-                      />
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-759-                      <Form.Control.Feedback type="invalid">
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:760:                        {errors.headerParams}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-761-                      </Form.Control.Feedback>
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-762-                    </Form.Group>
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-763-                  </Col>
+--
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-846-                        type="url"
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-847-                        placeholder={`https://ejemplo.com/archivo.${selectedTemplate.header_type === 'IMAGE' ? 'jpg' : selectedTemplate.header_type === 'VIDEO' ? 'mp4' : 'pdf'}`}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-848-                        value={
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:849:                          formData.headerParams[selectedTemplate.header_type.toLowerCase()]?.link || ''
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-850-                        }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-851-                        onChange={(e) => {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-852-                          const mediaType = selectedTemplate.header_type.toLowerCase();
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-853-                          setFormData(prev => ({
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-854-                            ...prev,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:855:                            headerParams: {
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:856:                              ...prev.headerParams,
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-857-                              [mediaType]: e.target.value.trim() ? { link: e.target.value.trim() } : undefined
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-858-                            }
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-859-                          }));
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-860-                        }}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:861:                        isInvalid={!!errors.headerParams}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-862-                        disabled={uploadingMedia}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-863-                      />
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-864-                      <Form.Control.Feedback type="invalid">
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx:865:                        {errors.headerParams}
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-866-                      </Form.Control.Feedback>
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-867-                      <Form.Text className="text-muted">
+C:\Users\Hope\Documents\proyectos\ema-WA\frontend\src\components\mass\CampaignForm.jsx-868-                        {selectedTemplate.header_content && selectedTemplate.header_content.startsWith('http')
