@@ -1,4 +1,4 @@
-const { Task, Subtask, Tag } = require('../models');
+const { Task, Subtask, Tag, ActivityLog } = require('../models');
 
 const subtaskInclude = {
   model: Subtask,
@@ -51,6 +51,11 @@ const createTask = async (req, res) => {
       await task.setTags(tagIds);
     }
     const result = await Task.findByPk(task.id, { include: [tagInclude] });
+    ActivityLog.create({
+      task_id: task.id,
+      event_type: 'creacion',
+      description: `Tarea creada: "${title}"`,
+    }).catch(e => console.error('ActivityLog error:', e));
     res.status(201).json(result);
   } catch (error) {
     if (error.name === 'SequelizeValidationError') {
@@ -67,11 +72,21 @@ const updateTask = async (req, res) => {
     });
     if (!task) return res.status(404).json({ message: 'Tarea no encontrada' });
     const { title, description, priority, status, estimated_hours, tagIds } = req.body;
+    const previousStatus = task.status;
     await task.update({ title, description, priority, status, estimated_hours });
     if (tagIds !== undefined) {
       await task.setTags(tagIds);
     }
     const result = await Task.findByPk(task.id, { include: [tagInclude] });
+    const eventType = (status && status !== previousStatus) ? 'cambio_estado' : 'edicion';
+    const logDescription = eventType === 'cambio_estado'
+      ? `Estado cambiado a '${status}'`
+      : `Tarea editada: "${task.title}"`;
+    ActivityLog.create({
+      task_id: task.id,
+      event_type: eventType,
+      description: logDescription,
+    }).catch(e => console.error('ActivityLog error:', e));
     res.json(result);
   } catch (error) {
     if (error.name === 'SequelizeValidationError') {

@@ -1,15 +1,19 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Button } from 'primereact/button';
+import { SplitButton } from 'primereact/splitbutton';
 import { Tag } from 'primereact/tag';
 import { Toast } from 'primereact/toast';
 import { ConfirmDialog, confirmDialog } from 'primereact/confirmdialog';
 import { ProgressSpinner } from 'primereact/progressspinner';
 import { BreadCrumb } from 'primereact/breadcrumb';
+import { Panel } from 'primereact/panel';
 import TaskCard from '../components/Tasks/TaskCard';
 import TaskFormDialog from '../components/Tasks/TaskFormDialog';
 import * as projectsApi from '../api/projects';
 import * as tasksApi from '../api/tasks';
+import * as activityApi from '../api/activity';
+import * as exportApi from '../api/export';
 
 const COLUMNS = [
   { key: 'backlog', label: 'Backlog', color: '#64748b', icon: 'pi-inbox' },
@@ -28,6 +32,7 @@ const ProjectDetailPage = () => {
   const [taskDialogVisible, setTaskDialogVisible] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [defaultStatus, setDefaultStatus] = useState('backlog');
+  const [activityLog, setActivityLog] = useState([]);
 
   const fetchData = async () => {
     try {
@@ -35,10 +40,64 @@ const ProjectDetailPage = () => {
       const projectData = await projectsApi.getProject(id);
       setProject(projectData);
       setTasks(projectData.tasks || []);
+      const logData = await activityApi.getProjectActivity(id);
+      setActivityLog(logData);
     } catch (error) {
       toast.current?.show({ severity: 'error', summary: 'Error', detail: error.message });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleExportJson = async () => {
+    try {
+      const data = await exportApi.getProjectExport(id);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `proyecto-${id}-${project.name}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: error.message });
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      const data = await exportApi.getProjectExport(id);
+      const escape = (val) => {
+        const str = val == null ? '' : String(val);
+        return str.includes(',') || str.includes('"') || str.includes('\n')
+          ? `"${str.replace(/"/g, '""')}"` : str;
+      };
+      const header = 'id,title,description,priority,status,estimated_hours,tags,total_subtasks,completed_subtasks';
+      const rows = data.tasks.map(task => {
+        const tags = (task.tags || []).map(t => t.name).join(';');
+        const allSubtasks = (task.subtasks || []).reduce((acc, s) => {
+          acc.push(s);
+          if (s.children) acc.push(...s.children);
+          return acc;
+        }, []);
+        const totalSubs = allSubtasks.length;
+        const completedSubs = allSubtasks.filter(s => s.isCompleted || s.is_completed).length;
+        return [
+          task.id, escape(task.title), escape(task.description), task.priority,
+          task.status, task.estimatedHours ?? task.estimated_hours,
+          escape(tags), totalSubs, completedSubs,
+        ].join(',');
+      });
+      const csv = [header, ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `proyecto-${id}-${project.name}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.current?.show({ severity: 'error', summary: 'Error', detail: error.message });
     }
   };
 
@@ -175,11 +234,28 @@ const ProjectDetailPage = () => {
           </div>
         </div>
 
-        <Button
-          label="Nueva Tarea"
-          icon="pi pi-plus"
-          onClick={() => handleCreateTask('backlog')}
-        />
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Button
+            label="Dashboard"
+            icon="pi pi-chart-bar"
+            severity="secondary"
+            outlined
+            onClick={() => navigate(`/projects/${id}/dashboard`)}
+          />
+          <SplitButton
+            label="Exportar"
+            icon="pi pi-download"
+            severity="secondary"
+            outlined
+            onClick={handleExportJson}
+            model={[{ label: 'Exportar CSV', icon: 'pi pi-file', command: handleExportCsv }]}
+          />
+          <Button
+            label="Nueva Tarea"
+            icon="pi pi-plus"
+            onClick={() => handleCreateTask('backlog')}
+          />
+        </div>
       </div>
 
       {/* Kanban board */}
@@ -267,6 +343,52 @@ const ProjectDetailPage = () => {
         onHide={() => setTaskDialogVisible(false)}
         onSave={() => { setTaskDialogVisible(false); fetchData(); }}
       />
+
+      {/* Activity log */}
+      <Panel
+        header="Historial de Actividad"
+        toggleable
+        collapsed
+        style={{ marginTop: '1.5rem' }}
+        pt={{
+          header: { style: { backgroundColor: '#1e293b', border: '1px solid #334155', borderRadius: '12px' } },
+          content: { style: { backgroundColor: '#1e293b', border: '1px solid #334155', borderTop: 'none', borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' } },
+        }}
+      >
+        {activityLog.length === 0 ? (
+          <p style={{ color: '#64748b', margin: 0 }}>No hay actividad registrada aún.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            {activityLog.map(entry => {
+              const iconMap = { creacion: 'pi-plus-circle', cambio_estado: 'pi-refresh', edicion: 'pi-pencil' };
+              const colorMap = { creacion: '#10b981', cambio_estado: '#f59e0b', edicion: '#818cf8' };
+              return (
+                <div key={entry.id} style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.75rem',
+                  padding: '0.5rem 0',
+                  borderBottom: '1px solid #1e293b',
+                }}>
+                  <i
+                    className={`pi ${iconMap[entry.eventType] || 'pi-info-circle'}`}
+                    style={{ color: colorMap[entry.eventType] || '#94a3b8', fontSize: '0.9rem', flexShrink: 0 }}
+                  />
+                  <span style={{ color: '#e2e8f0', fontWeight: 600, fontSize: '0.875rem', flexShrink: 0 }}>
+                    {entry.taskTitle}
+                  </span>
+                  <span style={{ color: '#94a3b8', fontSize: '0.875rem', flex: 1 }}>
+                    {entry.description}
+                  </span>
+                  <span style={{ color: '#64748b', fontSize: '0.8rem', flexShrink: 0 }}>
+                    {new Date(entry.createdAt).toLocaleString('es-ES')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Panel>
     </div>
   );
 };

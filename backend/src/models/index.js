@@ -4,6 +4,7 @@ const Task = require('./Task');
 const Subtask = require('./Subtask');
 const Tag = require('./Tag');
 const TaskTag = require('./TaskTag');
+const ActivityLog = require('./ActivityLog');
 
 // Project <-> Task
 Project.hasMany(Task, { foreignKey: 'project_id', as: 'tasks', onDelete: 'CASCADE' });
@@ -25,4 +26,8 @@ Tag.belongsTo(Project, { foreignKey: 'project_id', as: 'project' });
 Task.belongsToMany(Tag, { through: TaskTag, foreignKey: 'task_id', otherKey: 'tag_id', as: 'tags' });
 Tag.belongsToMany(Task, { through: TaskTag, foreignKey: 'tag_id', otherKey: 'task_id', as: 'tasks' });
 
-module.exports = { sequelize, Project, Task, Subtask, Tag, TaskTag };
+// Task <-> ActivityLog
+Task.hasMany(ActivityLog, { foreignKey: 'task_id', as: 'activityLogs', onDelete: 'CASCADE' });
+ActivityLog.belongsTo(Task, { foreignKey: 'task_id', as: 'task' });
+
+module.exports = { sequelize, Project, Task, Subtask, Tag, TaskTag, ActivityLog };
